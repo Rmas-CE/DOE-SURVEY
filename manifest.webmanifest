@@ -1,0 +1,10 @@
+{
+  "name": "DOE Energy Label Compliance Survey",
+  "short_name": "DOE Survey",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f4f8",
+  "theme_color": "#1428A0",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

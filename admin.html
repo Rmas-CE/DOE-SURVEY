@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DOE Label Survey — RMAS Admin</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1428A0">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--blue:#1428A0;--blue-2:#2440c4;--blue-soft:#e9edfb;--ink:#101521;--muted:#5b6374;--line:#dde2ec;--bg:#f2f4f8;--card:#fff;
+  --ok:#0e7a44;--ok-soft:#e2f4ea;--warn:#9a5600;--warn-soft:#fdf0db;--bad:#bf2229;--bad-soft:#fde5e6;--grey:#a2a8b4;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.45 var(--font)}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:20;background:var(--blue);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{flex:1;min-width:200px}
+.brand small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;font-weight:600}
+.brand b{font-size:17px;font-weight:800}
+.top .meta{font-size:12.5px;opacity:.9}
+.top button{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:9px;padding:7px 12px;font-weight:700;cursor:pointer}
+.tabs{display:flex;gap:4px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;position:sticky;top:52px;z-index:15}
+.tabs button{border:0;background:none;padding:13px 12px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--blue);border-bottom-color:var(--blue)}
+main{max-width:1280px;margin:0 auto;padding:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi small{display:block;color:var(--muted);font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.kpi b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.kpi.ok b{color:var(--ok)}.kpi.warn b{color:var(--warn)}.kpi.bad b{color:var(--bad)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.panel h2{margin:0 0 4px;font-size:17px}
+.panel .sub{margin:0 0 12px;color:var(--muted);font-size:13.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tools input[type=search],.tools select{min-height:40px;border:1.5px solid #c9d0dd;border-radius:10px;padding:6px 10px;background:#fff}
+.tools input[type=search]{min-width:240px;flex:1}
+.chip{border:1.5px solid #c9d0dd;background:#fff;border-radius:999px;padding:7px 13px;font-weight:700;cursor:pointer;font-size:13px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:10px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;font-weight:700;cursor:pointer;font-size:13.5px;white-space:nowrap}
+.btn.ghost{background:#fff;color:var(--blue)}
+.btn.light{background:var(--blue-soft);border-color:var(--blue-soft);color:var(--blue)}
+.btn.danger{background:#fff;color:var(--bad);border-color:var(--bad)}
+.btn.sm{min-height:30px;padding:0 10px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 10px;border-bottom:1px solid #edf0f5;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#f7f8fb;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);z-index:1;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}tr.click:hover td{background:#f6f8fe}
+.bar{height:8px;background:#e4e8f0;border-radius:4px;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:4px}
+.pct{display:flex;gap:8px;align-items:center}
+.pct b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.st{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.st.C{background:var(--ok-soft);color:var(--ok)}.st.I{background:var(--warn-soft);color:var(--warn)}.st.P{background:#eceff5;color:#4b5263}
+.st.R{background:#eceff5;color:#4b5263}.st.V{background:var(--ok-soft);color:var(--ok)}.st.X{background:var(--bad-soft);color:var(--bad)}
+.tag{display:inline-block;background:var(--blue-soft);color:var(--blue);border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;margin:1px 2px 1px 0}
+.tag.man{background:var(--warn-soft);color:var(--warn)}
+.muted{color:var(--muted)}
+.note{border-radius:10px;padding:10px 12px;font-size:13.5px;margin:0 0 12px}
+.note.info{background:var(--blue-soft);color:var(--blue)}.note.warn{background:var(--warn-soft);color:var(--warn)}.note.bad{background:var(--bad-soft);color:var(--bad)}
+.login{max-width:380px;margin:10vh auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px}
+.login h1{margin:0 0 4px;font-size:20px}
+.login label{display:block;font-weight:700;margin:14px 0 6px}
+.login input{width:100%;min-height:46px;border:1.5px solid #c9d0dd;border-radius:10px;padding:8px 12px}
+.login .btn{width:100%;justify-content:center;margin-top:18px;min-height:46px;font-size:15px}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,15,30,.5);display:grid;place-items:center;padding:16px}
+.modal .box{background:#fff;border-radius:16px;max-width:720px;width:100%;padding:20px;max-height:88vh;overflow:auto}
+.modal h3{margin:0 0 10px}
+.modal .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.modal textarea,.modal input,.modal select{width:100%;border:1.5px solid #c9d0dd;border-radius:10px;padding:8px 10px;min-height:40px}
+.modal label{display:block;font-weight:700;margin:10px 0 5px}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 10px}
+dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;font-weight:700}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#1b2030;color:#fff;padding:11px 16px;border-radius:12px;max-width:92vw}
+.toast.bad{background:var(--bad)}.toast.ok{background:var(--ok)}
+.loading{padding:60px;text-align:center;color:var(--muted)}
+.bu3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+@media(max-width:700px){.bu3{grid-template-columns:1fr}}
+.bu3 .kpi{cursor:pointer}.bu3 .kpi.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft)}
+select.mini{min-height:32px;border:1.5px solid #c9d0dd;border-radius:8px;padding:2px 6px;background:#fff}
+tr.dirty td{background:#fff9e6}
+.right{margin-left:auto}
+</style>
+</head>
+<body>
+<div id="root"><div class="loading">Loading…</div></div>
+<script>
+/* ================= CONFIG ================= */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxHGiiQv0haNo36NZ-LsB_QaoaLmEFbSwxl3XKOMXOvfHZdhGCljZLE2_Vn5xU_-fPT/exec';   // parehong Web app URL ng index.html
+/* ========================================== */
+const API = String(window.DOE_API_URL || API_URL).trim();
+const BUS = ['AV', 'HA', 'AC'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+const pctHtml = (a, b) => '<div class="pct"><div class="bar"><i style="width:' + pct(a, b) + '%"></i></div><b>' + pct(a, b) + '%</b></div>';
+const ST = { PENDING: 'P', 'IN PROGRESS': 'I', COMPLETED: 'C' };
+
+let TOKEN = sessionStorage.getItem('doe:adm'), WHO = sessionStorage.getItem('doe:admName') || '', A = null, TAB = 'overview';
+const F = { st: 'ALL', region: '', q: '', bu: 'AV', buq: '', uStatus: 'Pending Validation', uBu: '', uq: '', subQ: '', subSt: 'SUBMITTED', mdq: '', mdRegion: '', mdBu: 'AV', mq: '', aq: '' };
+const DIRTY = {};   // store key → {ob, pr}
+const USEL = {};    // unlisted ids selected
+
+async function post(body, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 60000);
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token: TOKEN }, body)), signal: ctl.signal });
+    const j = await r.json();
+    if (j.code === 'SESSION') { logout(); throw new Error(j.error); }
+    return j;
+  } finally { clearTimeout(t); }
+}
+let toastT;
+function toast(m, k) { let el = $('.toast'); if (!el) { el = document.createElement('div'); document.body.appendChild(el); } el.className = 'toast ' + (k || ''); el.textContent = m; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 4000); }
+function modal(title, html, buttons) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="box"><h3>' + esc(title) + '</h3>' + html + '<div class="acts"></div></div>';
+    (buttons || [{ t: 'Close', v: null }]).forEach(b => {
+      const x = document.createElement('button'); x.className = 'btn ' + (b.cls || (b.primary ? '' : 'ghost')); x.textContent = b.t;
+      x.onclick = () => { const vals = {}; m.querySelectorAll('[name]').forEach(i => vals[i.name] = i.value); m.remove(); res(b.v === undefined ? vals : b.v === 'vals' ? vals : b.v); };
+      m.querySelector('.acts').appendChild(x);
+    });
+    m.addEventListener('click', e => { if (e.target === m) { m.remove(); res(null); } });
+    document.body.appendChild(m);
+  });
+}
+
+/* ---------------- login ---------------- */
+function viewLogin(err) {
+  $('#root').innerHTML = '<form class="login" id="lf"><h1>RMAS Admin</h1><div class="muted">DOE Energy Label Compliance Survey</div>' +
+    (err ? '<div class="note bad" style="margin-top:12px">' + esc(err) + '</div>' : '') +
+    '<label for="ln">Your name</label><input id="ln" autocomplete="name" value="' + esc(WHO) + '" required>' +
+    '<label for="lp">Admin password</label><input id="lp" type="password" autocomplete="current-password" required>' +
+    '<button class="btn" id="lb">Log in</button></form>';
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); $('#lb').disabled = true; $('#lb').textContent = 'Checking…';
+    try {
+      const r = await post({ action: 'adminLogin', name: $('#ln').value.trim(), key: $('#lp').value });
+      if (!r.ok) return viewLogin(r.error);
+      TOKEN = r.token; WHO = r.name; sessionStorage.setItem('doe:adm', TOKEN); sessionStorage.setItem('doe:admName', WHO);
+      load();
+    } catch (x) { viewLogin('Cannot reach the server: ' + x.message); }
+  };
+}
+function logout() { TOKEN = null; sessionStorage.removeItem('doe:adm'); A = null; viewLogin('Session ended. Please log in again.'); }
+
+/* ---------------- data ---------------- */
+async function load(quiet) {
+  if (!quiet) $('#root').innerHTML = '<div class="loading">Loading survey data…</div>';
+  try {
+    const r = await post({ action: 'adminData' }, 90000);
+    if (!r.ok) { if (!quiet) $('#root').innerHTML = '<div class="loading">' + esc(r.error) + '</div>'; return; }
+    A = prep(r); shell(); renderTab();
+  } catch (e) { if (TOKEN && !quiet) $('#root').innerHTML = '<div class="loading">Cannot load: ' + esc(e.message) + ' <button class="btn" onclick="load()">Retry</button></div>'; }
+}
+function prep(r) {
+  r.storeList = r.stores.map(s => ({ key: s[0], id: s[1], name: s[2], ts: s[3], region: s[4], ob: s[5], pr: s[6], status: s[7], who: s[8], last: s[9], subId: s[10], doneAt: s[11], freeAt: s[12] }));
+  r.byKey = {}; r.storeList.forEach(s => r.byKey[s.key] = s);
+  r.active = r.subs.filter(s => s.status === 'SUBMITTED');
+  r.subById = {}; r.subs.forEach(s => r.subById[s.id] = s);
+  r.unl = r.unlisted.map(u => ({ id: u[0], subId: u[1], region: u[2], ts: u[3], store: u[4], bu: u[5], name: u[6], code: u[7], date: u[8], status: u[9], by: u[10], at: u[11] }));
+  return r;
+}
+function shell() {
+  if ($('#tabs')) { $('#meta').textContent = metaText(); return; }
+  const tabs = [['overview', 'Overview'], ['stores', 'Store Status'], ['bu', 'Business Units'], ['unlisted', 'Unlisted Models'], ['subs', 'Submissions'], ['master', 'Master Data'], ['audit', 'Audit Log'], ['settings', 'Settings & Export']];
+  $('#root').innerHTML = '<header class="top"><div class="brand"><small>Samsung CE · RMAS Admin</small><b>DOE Energy Label Compliance Survey</b></div>' +
+    '<span class="meta" id="meta">' + esc(metaText()) + '</span><button id="refresh">↻ Refresh</button><button id="out">Log out</button></header>' +
+    '<nav class="tabs" id="tabs">' + tabs.map(t => '<button data-tab="' + t[0] + '"' + (t[0] === TAB ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</nav><main id="main"></main>';
+  $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; TAB = b.dataset.tab; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); renderTab(); };
+  $('#refresh').onclick = () => load(true).then(() => toast('Updated', 'ok'));
+  $('#out').onclick = logout;
+}
+function metaText() { return WHO + ' · data as of ' + A.serverTime + (A.source.orgStale || A.source.modelsStale ? ' · ⚠ using offline copy of source list' : ''); }
+function renderTab() {
+  const m = $('#main'); if (!m) return;
+  const v = { overview: vOverview, stores: vStores, bu: vBU, unlisted: vUnlisted, subs: vSubs, master: vMaster, audit: vAudit, settings: vSettings }[TAB];
+  m.innerHTML = v();
+  const s = m.querySelector('[data-focus]'); if (s && s.dataset.focus === F._focus) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+}
+setInterval(() => { if (A && document.visibilityState === 'visible' && !document.querySelector('.modal') && !Object.keys(DIRTY).length) load(true); }, 120000);
+
+/* ---------------- overview ---------------- */
+function counts(list) { const c = { n: list.length, C: 0, I: 0, P: 0 }; list.forEach(s => c[ST[s.status]]++); return c; }
+function vOverview() {
+  const c = counts(A.storeList), lines = A.active.flatMap(s => s.items);
+  const listed = lines.filter(l => !/^Unlisted/.test(l[4])).length, unl = A.unl.filter(u => !/^Void/.test(u.status));
+  const reg = {}, ts = {};
+  A.storeList.forEach(s => { (reg[s.region] = reg[s.region] || []).push(s); const k = s.region + '\u0001' + s.ts; (ts[k] = ts[k] || []).push(s); });
+  const buN = {}; BUS.forEach(b => buN[b] = lines.filter(l => l[0] === b).length);
+  let h = '<div class="cards">' +
+    kpi('Total Assigned Stores', c.n, 'from ' + A.source.org) + kpi('Completed Stores', c.C, pct(c.C, c.n) + '% of stores', 'ok') +
+    kpi('Pending Stores', c.P, 'not started', 'bad') + kpi('In-Progress Stores', c.I, 'being answered now', 'warn') +
+    kpi('Total Submitted Models', lines.length, listed + ' listed · ' + (lines.length - listed) + ' unlisted') + kpi('Total Unlisted Models', unl.length, unl.filter(u => u.status === 'Pending Validation').length + ' pending validation') + '</div>';
+  h += '<div class="bu3">' + BUS.map(b => '<div class="kpi" data-go-bu="' + b + '"><small>' + b + ' models needing updated DOE</small><b>' + buN[b] + '</b><span>' +
+    new Set(A.active.filter(s => s.items.some(l => l[0] === b)).map(s => s.id)).size + ' store(s) · tap to view</span></div>').join('') + '</div>';
+  h += '<div class="grid2"><section class="panel"><h2>Region Monitoring</h2><p class="sub">Survey progress per region</p><div class="tw"><table><thead><tr><th>Region</th><th class="n">Assigned</th><th class="n">Completed</th><th class="n">Pending</th><th class="n">In Prog.</th><th>Completion</th></tr></thead><tbody>' +
+    Object.keys(reg).sort().map(r => { const x = counts(reg[r]); return '<tr class="click" data-region="' + esc(r) + '"><td><b>' + esc(r) + '</b></td><td class="n">' + x.n + '</td><td class="n">' + x.C + '</td><td class="n">' + x.P + '</td><td class="n">' + x.I + '</td><td>' + pctHtml(x.C, x.n) + '</td></tr>'; }).join('') +
+    '</tbody></table></div></section>';
+  const tsRows = Object.keys(ts).map(k => ({ region: k.split('\u0001')[0], ts: k.split('\u0001')[1], c: counts(ts[k]) })).sort((a, b) => pct(a.c.C, a.c.n) - pct(b.c.C, b.c.n) || a.ts.localeCompare(b.ts));
+  h += '<section class="panel"><h2>TS Monitoring</h2><p class="sub">Lowest completion first · click a row to see the stores</p><div class="tw"><table><thead><tr><th>TS Name</th><th>Region</th><th class="n">Assigned</th><th class="n">Done</th><th class="n">Pending</th><th>Completion</th></tr></thead><tbody>' +
+    tsRows.map(t => '<tr class="click" data-ts="' + esc(t.ts) + '"><td><b>' + esc(t.ts) + '</b></td><td>' + esc(t.region) + '</td><td class="n">' + t.c.n + '</td><td class="n">' + t.c.C + '</td><td class="n">' + (t.c.P + t.c.I) + '</td><td>' + pctHtml(t.c.C, t.c.n) + '</td></tr>').join('') +
+    '</tbody></table></div></section></div>';
+  return h;
+}
+function kpi(l, v, s, cls) { return '<div class="kpi ' + (cls || '') + '"><small>' + l + '</small><b>' + v.toLocaleString() + '</b><span>' + esc(s || '') + '</span></div>'; }
+
+/* ---------------- store status ---------------- */
+function vStores() {
+  const q = F.q.toLowerCase();
+  const regions = [...new Set(A.storeList.map(s => s.region))].sort();
+  const list = A.storeList.filter(s => (F.st === 'ALL' || s.status === F.st) && (!F.region || s.region === F.region) &&
+    (!q || (s.name + ' ' + s.ts + ' ' + s.region + ' ' + s.id + ' ' + s.who).toLowerCase().indexOf(q) >= 0));
+  const c = counts(A.storeList);
+  return '<section class="panel"><h2>Store Status Monitoring</h2><p class="sub">In-progress stores auto-release after ' + A.settings.lockMinutes + ' minutes without activity.</p><div class="tools">' +
+    [['ALL', 'All (' + c.n + ')'], ['PENDING', 'Pending (' + c.P + ')'], ['IN PROGRESS', 'In Progress (' + c.I + ')'], ['COMPLETED', 'Completed (' + c.C + ')']].map(x => '<button class="chip' + (F.st === x[0] ? ' on' : '') + '" data-st="' + x[0] + '">' + x[1] + '</button>').join('') +
+    '<select data-f="region"><option value="">All regions</option>' + regions.map(r => '<option' + (r === F.region ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>' +
+    '<input type="search" data-f="q" data-focus="q" placeholder="Search store, TS, region…" value="' + esc(F.q) + '">' +
+    '<button class="btn ghost" data-exp="stores">Export</button></div>' +
+    '<div class="muted" style="margin-bottom:6px">' + list.length + ' store(s)</div><div class="tw"><table><thead><tr><th>Store</th><th>TS</th><th>Region</th><th>Class.</th><th>Status</th><th>Respondent / Activity</th><th></th></tr></thead><tbody>' +
+    list.slice(0, 1500).map(s => '<tr><td><b>' + esc(s.name) + '</b><div class="muted" style="font-size:12px">' + esc(s.id) + '</div></td><td>' + esc(s.ts) + '</td><td>' + esc(s.region) + '</td><td>' + clsText(s) + '</td>' +
+      '<td><span class="st ' + ST[s.status] + '">' + s.status + '</span></td><td>' + (s.status === 'COMPLETED' ? esc(s.who) + '<div class="muted" style="font-size:12px">' + esc(s.doneAt) + ' · ' + esc(s.subId) + '</div>' : s.status === 'IN PROGRESS' ? esc(s.who || '—') + '<div class="muted" style="font-size:12px">last active ' + esc(s.last) + ' · auto-release ' + esc(s.freeAt.slice(11, 16)) + '</div>' : '') + '</td>' +
+      '<td style="white-space:nowrap">' + (s.status === 'COMPLETED' ? '<button class="btn sm light" data-view="' + esc(s.subId) + '">View</button> <button class="btn sm danger" data-reopen="' + esc(s.subId) + '">Reopen</button>' : s.status === 'IN PROGRESS' ? '<button class="btn sm danger" data-release="' + esc(s.key) + '">Release lock</button>' : '') + '</td></tr>').join('') +
+    '</tbody></table></div></section>';
+}
+function clsText(s) { return s.ob === 'Y' ? 'Outbase' + (s.pr === 'Y' ? ' · Promoter' : s.pr === 'N' ? ' · Non-Promoter' : '') : s.ob === 'N' ? 'Regular' + (s.pr === 'Y' ? ' · Promoter' : '') : '<span class="muted">—</span>'; }
+
+/* ---------------- business units ---------------- */
+function vBU() {
+  const bu = F.bu, lines = [];
+  A.active.forEach(s => s.items.forEach(l => { if (l[0] === bu) lines.push({ s: s, code: l[1], desc: l[2], cat: l[3], src: l[4] }); }));
+  const by = {};
+  lines.forEach(l => { const m = by[l.code] = by[l.code] || { code: l.code, desc: l.desc, cat: l.cat, unl: /^Unlisted/.test(l.src), stores: [] }; m.stores.push(l.s); });
+  const q = F.buq.toLowerCase();
+  const rows = Object.values(by).filter(m => !q || (m.code + ' ' + m.desc + ' ' + m.cat).toLowerCase().indexOf(q) >= 0).sort((a, b) => b.stores.length - a.stores.length || a.code.localeCompare(b.code));
+  const perStore = A.active.map(s => ({ s: s, n: BUS.map(b => s.items.filter(l => l[0] === b).length) })).filter(x => x.n.some(Boolean));
+  return '<div class="bu3">' + BUS.map(b => { const n = A.active.reduce((t, s) => t + s.items.filter(l => l[0] === b).length, 0); return '<div class="kpi' + (b === bu ? ' on' : '') + '" data-bu="' + b + '"><small>' + b + ' — models requiring updated DOE</small><b>' + n + '</b><span>' + new Set(A.active.filter(s => s.items.some(l => l[0] === b)).map(s => s.id)).size + ' store(s)</span></div>'; }).join('') + '</div>' +
+    '<div class="grid2"><section class="panel"><h2>' + bu + ' models by number of stores</h2><p class="sub">Click a model to see which stores need its label</p><div class="tools"><input type="search" data-f="buq" data-focus="buq" placeholder="Search model…" value="' + esc(F.buq) + '"><button class="btn ghost" data-exp="lines">Export all models</button></div>' +
+    '<div class="tw"><table><thead><tr><th>Model Code</th><th>Description</th><th class="n">Stores</th></tr></thead><tbody>' +
+    (rows.length ? rows.map(m => '<tr class="click" data-model="' + esc(m.code) + '"><td><b>' + esc(m.code) + '</b>' + (m.unl ? ' <span class="tag man">unlisted</span>' : '') + '</td><td>' + esc([m.desc, m.cat].filter(Boolean).join(' · ')) + '</td><td class="n"><b>' + m.stores.length + '</b></td></tr>').join('') : '<tr><td colspan="3" class="muted">No ' + bu + ' models submitted yet.</td></tr>') +
+    '</tbody></table></div></section>' +
+    '<section class="panel"><h2>Selected models per store</h2><p class="sub">Click a store to see its models</p><div class="tw"><table><thead><tr><th>Store</th><th>TS</th><th class="n">AV</th><th class="n">HA</th><th class="n">AC</th></tr></thead><tbody>' +
+    perStore.map(x => '<tr class="click" data-view="' + esc(x.s.id) + '"><td><b>' + esc(x.s.store) + '</b><div class="muted" style="font-size:12px">' + esc(x.s.region) + '</div></td><td>' + esc(x.s.ts) + '</td>' + x.n.map(n => '<td class="n">' + (n || '') + '</td>').join('') + '</tr>').join('') +
+    '</tbody></table></div></section></div>';
+}
+
+/* ---------------- unlisted ---------------- */
+function vUnlisted() {
+  const q = F.uq.toLowerCase();
+  const list = A.unl.filter(u => (!F.uStatus || u.status === F.uStatus) && (!F.uBu || u.bu === F.uBu) && (!q || (u.name + ' ' + u.code + ' ' + u.store + ' ' + u.ts + ' ' + u.region).toLowerCase().indexOf(q) >= 0));
+  const inList = {}; BUS.forEach(b => (A.models[b] || []).forEach(m => inList[b + '|' + m[0]] = 1));
+  const nSel = list.filter(u => USEL[u.id]).length;
+  return '<section class="panel"><h2>Unlisted Model Review</h2><p class="sub">Models typed in by respondents. Validate them and add real models to the DOE model list.</p><div class="tools">' +
+    '<select data-f="uStatus"><option value="">All statuses</option>' + ['Pending Validation', 'Reviewed', 'Void (Reopened)'].map(s => '<option' + (s === F.uStatus ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>' +
+    '<select data-f="uBu"><option value="">All BU</option>' + BUS.map(b => '<option' + (b === F.uBu ? ' selected' : '') + '>' + b + '</option>').join('') + '</select>' +
+    '<input type="search" data-f="uq" data-focus="uq" placeholder="Search model, store, TS…" value="' + esc(F.uq) + '">' +
+    '<button class="btn" data-ustat="Reviewed"' + (nSel ? '' : ' disabled') + '>Mark Reviewed (' + nSel + ')</button><button class="btn ghost" data-ustat="Pending Validation"' + (nSel ? '' : ' disabled') + '>Mark Pending Validation</button>' +
+    '<button class="btn ghost" data-exp="unlisted">Export</button></div>' +
+    '<div class="tw"><table><thead><tr><th><input type="checkbox" id="uall"></th><th>BU</th><th>Complete Model Name</th><th>Model Code</th><th>Store</th><th>TS / Region</th><th>Submitted</th><th>Review Status</th><th></th></tr></thead><tbody>' +
+    (list.length ? list.map(u => '<tr><td><input type="checkbox" data-usel="' + esc(u.id) + '"' + (USEL[u.id] ? ' checked' : '') + (/^Void/.test(u.status) ? ' disabled' : '') + '></td><td><b>' + esc(u.bu) + '</b></td><td>' + esc(u.name) + '</td><td><b>' + esc(u.code) + '</b></td><td>' + esc(u.store) + '<div class="muted" style="font-size:12px">' + esc(u.subId) + '</div></td><td>' + esc(u.ts) + '<div class="muted" style="font-size:12px">' + esc(u.region) + '</div></td><td>' + esc(u.date) + '</td>' +
+      '<td><span class="st ' + (u.status === 'Reviewed' ? 'V' : /^Void/.test(u.status) ? 'X' : 'I') + '">' + esc(u.status) + '</span>' + (u.by ? '<div class="muted" style="font-size:12px">' + esc(u.by) + ' · ' + esc(u.at) + '</div>' : '') + '</td>' +
+      '<td>' + (inList[u.bu + '|' + u.code.toUpperCase()] ? '<span class="muted" style="font-size:12px">in model list</span>' : '<button class="btn sm light" data-addunl="' + esc(u.id) + '">Add to model list</button>') + '</td></tr>').join('') : '<tr><td colspan="9" class="muted">Nothing to show.</td></tr>') +
+    '</tbody></table></div></section>';
+}
+
+/* ---------------- submissions ---------------- */
+function vSubs() {
+  const q = F.subQ.toLowerCase();
+  const list = A.subs.filter(s => (!F.subSt || s.status === F.subSt) && (!q || (s.id + ' ' + s.store + ' ' + s.ts + ' ' + s.region + ' ' + s.rname).toLowerCase().indexOf(q) >= 0)).slice().reverse();
+  return '<section class="panel"><h2>Submissions</h2><p class="sub">Every submitted survey. Reopen only to correct a wrong submission — it is logged in the Audit Log.</p><div class="tools">' +
+    '<select data-f="subSt"><option value="">All</option><option' + (F.subSt === 'SUBMITTED' ? ' selected' : '') + '>SUBMITTED</option><option' + (F.subSt === 'REOPENED' ? ' selected' : '') + '>REOPENED</option></select>' +
+    '<input type="search" data-f="subQ" data-focus="subQ" placeholder="Search ref no., store, TS…" value="' + esc(F.subQ) + '">' +
+    '<button class="btn ghost" data-exp="subs">Export</button></div><div class="tw"><table><thead><tr><th>Ref. No.</th><th>Submitted</th><th>Store</th><th>TS / Region</th><th>Classification</th><th>Respondent</th><th class="n">AV</th><th class="n">HA</th><th class="n">AC</th><th class="n">Unl.</th><th>Status</th></tr></thead><tbody>' +
+    list.map(s => { const n = b => s.items.filter(l => l[0] === b && !/^Unlisted/.test(l[4])).length; return '<tr class="click" data-view="' + esc(s.id) + '"><td><b>' + esc(s.id) + '</b></td><td>' + esc(s.at) + '</td><td>' + esc(s.store) + '</td><td>' + esc(s.ts) + '<div class="muted" style="font-size:12px">' + esc(s.region) + '</div></td><td>' + esc(s.cls) + '</td><td>' + esc(s.rtype) + ' – ' + esc(s.rname) + '</td>' + BUS.map(b => '<td class="n">' + (n(b) || '') + '</td>').join('') + '<td class="n">' + (s.items.filter(l => /^Unlisted/.test(l[4])).length || '') + '</td><td><span class="st ' + (s.status === 'SUBMITTED' ? 'C' : 'X') + '">' + s.status + '</span></td></tr>'; }).join('') +
+    '</tbody></table></div></section>';
+}
+function viewSub(id) {
+  const s = A.subById[id]; if (!s) return toast('Submission not found', 'bad');
+  const grp = b => { const it = s.items.filter(l => l[0] === b); return '<h4 style="margin:12px 0 6px">' + b + ' (' + it.length + ')</h4>' + (it.length ? it.map(l => '<span class="tag' + (/^Unlisted/.test(l[4]) ? ' man' : '') + '" title="' + esc(l[2]) + '">' + esc(l[1]) + (/^Unlisted/.test(l[4]) ? ' · ' + esc(l[2]) : '') + '</span>').join('') : '<span class="muted">None</span>'); };
+  modal('Submission ' + s.id, '<dl class="kv"><dt>Status</dt><dd>' + esc(s.status) + (s.note ? '<div class="muted" style="font-weight:400">' + esc(s.note) + '</div>' : '') + '</dd><dt>Submitted</dt><dd>' + esc(s.at) + '</dd><dt>Store</dt><dd>' + esc(s.store) + ' <span class="muted">(' + esc(s.storeId) + ')</span></dd><dt>TS</dt><dd>' + esc(s.ts) + '</dd><dt>Region</dt><dd>' + esc(s.region) + '</dd>' +
+    '<dt>Classification</dt><dd>' + esc(s.cls) + (s.softCopy === 'Yes' ? ' · soft copy eligible' : '') + '</dd><dt>Respondent</dt><dd>' + esc(s.rtype) + ' – ' + esc(s.rname) + '</dd></dl>' + BUS.map(grp).join(''),
+    s.status === 'SUBMITTED' ? [{ t: 'Reopen…', cls: 'danger', v: 'reopen' }, { t: 'Close', v: null, primary: true }] : [{ t: 'Close', v: null, primary: true }]
+  ).then(v => { if (v === 'reopen') reopen(id); });
+}
+async function reopen(id) {
+  const s = A.subById[id];
+  const v = await modal('Reopen ' + id + '?', '<p>The store <b>' + esc(s.store) + '</b> goes back to PENDING so it can be answered again. This submission stays in the Sheet marked <b>REOPENED</b> (not deleted), and this action is written to the Audit Log.</p><label>Reason (required)</label><textarea name="reason" rows="3" maxlength="300"></textarea>',
+    [{ t: 'Cancel', v: null }, { t: 'Reopen submission', cls: 'danger', v: 'vals' }]);
+  if (!v) return;
+  if (!v.reason.trim()) return toast('A reason is required.', 'bad');
+  const r = await post({ action: 'reopen', subId: id, reason: v.reason.trim() });
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Reopened ' + id, 'ok'); load(true);
+}
+async function releaseLock(key) {
+  const s = A.byKey[key];
+  const v = await modal('Release ' + s.name + '?', '<p>Currently being answered by <b>' + esc(s.who || 'unknown') + '</b> (last active ' + esc(s.last) + '). Their answers stay on their phone, but another user will be able to take the store.</p><label>Reason</label><input name="reason" maxlength="300">',
+    [{ t: 'Cancel', v: null }, { t: 'Release lock', cls: 'danger', v: 'vals' }]);
+  if (!v) return;
+  const r = await post({ action: 'releaseLock', storeKey: key, reason: v.reason });
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Lock released', 'ok'); load(true);
+}
+
+/* ---------------- master data ---------------- */
+function vMaster() {
+  const q = F.mdq.toLowerCase(), regions = [...new Set(A.storeList.map(s => s.region))].sort();
+  const tsN = new Set(A.storeList.map(s => s.region + '|' + s.ts)).size;
+  const list = A.storeList.filter(s => (!F.mdRegion || s.region === F.mdRegion) && (!q || (s.name + ' ' + s.ts + ' ' + s.region).toLowerCase().indexOf(q) >= 0));
+  const val = s => DIRTY[s.key] || { ob: s.ob, pr: s.pr };
+  const opt = (v, cur) => ['', 'Y', 'N'].map(o => '<option value="' + o + '"' + (o === cur ? ' selected' : '') + '>' + (o === 'Y' ? 'Yes' : o === 'N' ? 'No' : '—') + '</option>').join('');
+  const nd = Object.keys(DIRTY).length;
+  let h = '<section class="panel"><h2>Regions, TS and Stores</h2>' +
+    '<div class="note info">Region, TS and Store come from the <b>' + esc(A.source.org) + '</b> (as of ' + esc(A.source.orgAt || '') + '). Add, edit, assign or remove them in the <b>Inventory Tool</b> — changes appear here within 5 minutes. This keeps one master list for all RMAS tools; past survey records are never changed.</div>' +
+    '<div class="cards" style="margin-bottom:12px">' + kpi('Regions', regions.length) + kpi('Trade Supervisors', tsN) + kpi('Stores', A.storeList.length) + kpi('Outbase stores', A.storeList.filter(s => s.ob === 'Y').length, 'tagged in this tool') + '</div>' +
+    '<h2 style="margin-top:6px">Outbase / Promoter classification</h2><p class="sub">Tag each store. Respondents see only the matching choices. Untagged stores let the respondent choose.</p><div class="tools">' +
+    '<select data-f="mdRegion"><option value="">All regions</option>' + regions.map(r => '<option' + (r === F.mdRegion ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>' +
+    '<input type="search" data-f="mdq" data-focus="mdq" placeholder="Search store or TS…" value="' + esc(F.mdq) + '">' +
+    '<select class="mini" id="bulkOb"><option value="">Set all shown: Outbase…</option><option value="Y">Outbase = Yes</option><option value="N">Outbase = No</option></select>' +
+    '<select class="mini" id="bulkPr"><option value="">Set all shown: Promoter…</option><option value="Y">Promoter = Yes</option><option value="N">Promoter = No</option></select>' +
+    '<button class="btn right" id="saveCls"' + (nd ? '' : ' disabled') + '>Save ' + nd + ' change(s)</button>' + (nd ? '<button class="btn ghost" id="undoCls">Undo</button>' : '') + '</div>' +
+    '<div class="tw" style="max-height:55vh"><table><thead><tr><th>Store</th><th>TS</th><th>Region</th><th>Outbase</th><th>With Promoter</th></tr></thead><tbody>' +
+    list.map(s => { const v = val(s); return '<tr' + (DIRTY[s.key] ? ' class="dirty"' : '') + '><td><b>' + esc(s.name) + '</b></td><td>' + esc(s.ts) + '</td><td>' + esc(s.region) + '</td><td><select class="mini" data-cls="ob" data-k="' + esc(s.key) + '">' + opt('ob', v.ob) + '</select></td><td><select class="mini" data-cls="pr" data-k="' + esc(s.key) + '">' + opt('pr', v.pr) + '</select></td></tr>'; }).join('') +
+    '</tbody></table></div></section>';
+  // models
+  const bu = F.mdBu, base = {}, ov = {};
+  (A.baseModels[bu] || []).forEach(m => base[m[0]] = m);
+  A.overrides.filter(o => o[0] === bu).forEach(o => ov[o[1]] = o);
+  const codes = [...new Set(Object.keys(base).concat(Object.keys(ov)))].sort();
+  const mq = F.mq.toLowerCase();
+  const rows = codes.map(c => {
+    const b = base[c], o = ov[c];
+    const cur = o && o[4] !== 'HIDE' ? [c, o[2], o[3]] : b || [c, o ? o[2] : '', o ? o[3] : ''];
+    const origin = o ? (o[4] === 'HIDE' ? 'HIDDEN' : b ? 'EDITED' : 'ADDED') : 'POSM';
+    return { code: c, desc: cur[1], cat: cur[2], origin: origin, by: o ? o[5] + ' · ' + o[6] : '' };
+  }).filter(m => !mq || (m.code + ' ' + m.desc + ' ' + m.cat).toLowerCase().indexOf(mq) >= 0);
+  h += '<section class="panel"><h2>DOE Model List</h2><div class="note info">Models come from the <b>' + esc(A.source.models) + '</b> (as of ' + esc(A.source.modelsAt || '') + '). Changes here apply to this survey only — the POSM Execution list is not touched, and past submissions keep the model name they were submitted with.</div><div class="tools">' +
+    BUS.map(b => '<button class="chip' + (b === bu ? ' on' : '') + '" data-mdbu="' + b + '">' + b + ' (' + (A.models[b] || []).length + ')</button>').join('') +
+    '<input type="search" data-f="mq" data-focus="mq" placeholder="Search model…" value="' + esc(F.mq) + '"><button class="btn" data-addmodel="1">+ Add ' + bu + ' model</button></div>' +
+    '<div class="tw" style="max-height:55vh"><table><thead><tr><th>Model Code</th><th>Description</th><th>Category</th><th>Source</th><th></th></tr></thead><tbody>' +
+    rows.map(m => '<tr' + (m.origin === 'HIDDEN' ? ' style="opacity:.55"' : '') + '><td><b>' + esc(m.code) + '</b></td><td>' + esc(m.desc) + '</td><td>' + esc(m.cat) + '</td><td><span class="st ' + (m.origin === 'POSM' ? 'R' : m.origin === 'HIDDEN' ? 'X' : 'I') + '">' + m.origin + '</span>' + (m.by ? '<div class="muted" style="font-size:11.5px">' + esc(m.by) + '</div>' : '') + '</td><td style="white-space:nowrap">' +
+      (m.origin === 'HIDDEN' ? '<button class="btn sm light" data-mop="RESTORE" data-code="' + esc(m.code) + '">Restore</button>' :
+        '<button class="btn sm light" data-mop="EDIT" data-code="' + esc(m.code) + '">Edit</button> ' + (m.origin === 'EDITED' ? '<button class="btn sm ghost" data-mop="RESTORE" data-code="' + esc(m.code) + '">Undo edit</button> ' : '') + '<button class="btn sm danger" data-mop="' + (m.origin === 'ADDED' ? 'RESTORE' : 'HIDE') + '" data-code="' + esc(m.code) + '">Remove</button>') + '</td></tr>').join('') +
+    '</tbody></table></div></section>';
+  return h;
+}
+async function editModel(op, code, preset) {
+  const bu = F.mdBu, cur = code ? (A.models[bu] || []).find(m => m[0] === code) || (A.baseModels[bu] || []).find(m => m[0] === code) || [code, '', ''] : null;
+  if (op === 'HIDE' || op === 'RESTORE') {
+    const ov = A.overrides.find(o => o[0] === bu && o[1] === code);
+    const msg = op === 'HIDE' ? 'Remove <b>' + esc(code) + '</b> from the ' + bu + ' list of this survey? (It stays in POSM Execution.)' : ov && ov[4] === 'ADD' ? 'Remove the added model <b>' + esc(code) + '</b>?' : 'Restore <b>' + esc(code) + '</b> to the POSM Execution version?';
+    const ok = await modal('Confirm', '<p>' + msg + '</p>', [{ t: 'Cancel', v: false }, { t: 'Yes', v: true, primary: true }]);
+    if (!ok) return;
+    return saveModel({ op: op, bu: bu, code: code });
+  }
+  const p = preset || {};
+  const v = await modal(op === 'ADD' ? 'Add ' + bu + ' model' : 'Edit ' + code,
+    '<label>Model code</label><input name="code" maxlength="60" value="' + esc(code || p.code || '') + '"' + (code ? ' readonly' : '') + '><label>Description / model name</label><input name="desc" maxlength="150" value="' + esc(cur ? cur[1] : p.desc || '') + '"><label>Category</label><input name="cat" maxlength="60" value="' + esc(cur ? cur[2] : p.cat || '') + '">',
+    [{ t: 'Cancel', v: null }, { t: 'Save', primary: true, v: 'vals' }]);
+  if (!v) return;
+  const c = v.code.trim().toUpperCase().replace(/\s+/g, '');
+  if (!c) return toast('Model code is required', 'bad');
+  if (op === 'ADD' && (A.models[bu] || []).some(m => m[0] === c)) return toast(c + ' is already in the ' + bu + ' list', 'bad');
+  return saveModel({ op: op === 'ADD' && (A.baseModels[bu] || []).some(m => m[0] === c) ? 'EDIT' : op, bu: bu, code: c, desc: v.desc.trim(), cat: v.cat.trim() });
+}
+async function saveModel(b) {
+  const r = await post(Object.assign({ action: 'saveModel' }, b));
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Model list updated', 'ok'); await load(true);
+}
+
+/* ---------------- audit + settings ---------------- */
+function vAudit() {
+  const q = F.aq.toLowerCase(), list = A.audit.filter(a => !q || a.join(' ').toLowerCase().indexOf(q) >= 0);
+  return '<section class="panel"><h2>Audit Log</h2><p class="sub">Every admin change (latest 500). The full log is in the “Audit Log” tab of the Google Sheet.</p><div class="tools"><input type="search" data-f="aq" data-focus="aq" placeholder="Search…" value="' + esc(F.aq) + '"></div>' +
+    '<div class="tw"><table><thead><tr><th>Time</th><th>By</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody>' +
+    (list.length ? list.map(a => '<tr><td style="white-space:nowrap">' + esc(a[0]) + '</td><td>' + esc(a[1]) + '</td><td><b>' + esc(a[2]) + '</b></td><td>' + esc(a[3]) + '</td><td>' + esc(a[4]) + '</td></tr>').join('') : '<tr><td colspan="5" class="muted">No admin changes yet.</td></tr>') + '</tbody></table></div></section>';
+}
+function vSettings() {
+  const s = A.settings;
+  return (s.defaultKey ? '<div class="note bad"><b>The admin password is still the default.</b> Change it below.</div>' : '') +
+    '<div class="grid2"><section class="panel"><h2>Survey settings</h2>' +
+    '<label class="muted" style="display:block;margin:6px 0">Auto-release an abandoned store after (minutes)</label><div class="tools"><input type="number" id="lockMin" min="5" max="1440" value="' + s.lockMinutes + '" style="min-height:40px;border:1.5px solid #c9d0dd;border-radius:10px;padding:6px 10px;width:120px"><button class="btn" id="saveLock">Save</button></div>' +
+    '<label class="muted" style="display:block;margin:12px 0 6px">Survey status: <b style="color:' + (s.open ? 'var(--ok)' : 'var(--bad)') + '">' + (s.open ? 'OPEN — accepting submissions' : 'CLOSED') + '</b></label><button class="btn ' + (s.open ? 'danger' : '') + '" id="toggleOpen">' + (s.open ? 'Close the survey' : 'Re-open the survey') + '</button>' +
+    '<p class="sub" style="margin-top:14px">Deadline shown to respondents: <b>' + esc(s.deadlineText) + '</b></p></section>' +
+    '<section class="panel"><h2>Export data</h2><p class="sub">For reporting and consolidation. Excel puts every table in one workbook.</p><div class="tools" style="flex-direction:column;align-items:stretch">' +
+    '<button class="btn" data-exp="all">⬇ Excel — all tables (.xlsx)</button><button class="btn ghost" data-exp="subs">CSV — Submissions (one row per store)</button><button class="btn ghost" data-exp="lines">CSV — Submitted Models (one row per model)</button><button class="btn ghost" data-exp="unlisted">CSV — Unlisted Models</button><button class="btn ghost" data-exp="stores">CSV — Store Status</button></div></section></div>' +
+    '<section class="panel" style="max-width:520px"><h2>Change admin password</h2><form id="pwf"><div class="tools" style="flex-direction:column;align-items:stretch"><input type="password" id="pw0" placeholder="Current password" autocomplete="current-password" style="min-height:40px;border:1.5px solid #c9d0dd;border-radius:10px;padding:6px 10px"><input type="password" id="pw1" placeholder="New password (8+ characters)" autocomplete="new-password" style="min-height:40px;border:1.5px solid #c9d0dd;border-radius:10px;padding:6px 10px"><button class="btn">Change password</button></div></form></section>';
+}
+
+/* ---------------- export ---------------- */
+function tables() {
+  const subs = A.subs.map(s => { const g = (b, man) => s.items.filter(l => l[0] === b && /^Unlisted/.test(l[4]) === man).map(l => man ? l[2] + ' [' + l[1] + ']' : l[1]).join('; ');
+    return [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, s.rtype, s.rname, g('AV', false), g('HA', false), g('AC', false), g('AV', true), g('HA', true), g('AC', true), s.total, s.softCopy, s.status]; });
+  const lines = A.subs.flatMap(s => s.items.map(l => [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, l[0], l[1], l[2], l[3], l[4], s.status]));
+  return {
+    subs: { name: 'Submissions', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Respondent Type', 'Respondent Name', 'AV Models Requiring Updated DOE', 'HA Models Requiring Updated DOE', 'AC Models Requiring Updated DOE', 'Manually Added AV Models', 'Manually Added HA Models', 'Manually Added AC Models', 'Total Models', 'Soft Copy Eligible', 'Submission Status'], rows: subs },
+    lines: { name: 'Submitted Models', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Business Unit', 'Model Code', 'Model Name / Description', 'Category', 'Source', 'Submission Status'], rows: lines },
+    unlisted: { name: 'Unlisted Models', h: ['Unlisted ID', 'Submission ID', 'Region', 'TS', 'Store', 'Business Unit', 'Complete Model Name', 'Model Code', 'Date Submitted', 'Review Status', 'Reviewed By', 'Reviewed At'], rows: A.unl.map(u => [u.id, u.subId, u.region, u.ts, u.store, u.bu, u.name, u.code, u.date, u.status, u.by, u.at]) },
+    stores: { name: 'Store Status', h: ['Store ID', 'Store Name', 'TS Name', 'Region', 'Outbase', 'With Promoter', 'Status', 'Respondent', 'Last Activity', 'Submission ID', 'Completed At'], rows: A.storeList.map(s => [s.id, s.name, s.ts, s.region, s.ob === 'Y' ? 'Yes' : s.ob === 'N' ? 'No' : '', s.pr === 'Y' ? 'Yes' : s.pr === 'N' ? 'No' : '', s.status, s.who, s.last, s.subId, s.doneAt]) }
+  };
+}
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+function csv(t) {
+  const cell = v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const txt = '﻿' + [t.h].concat(t.rows).map(r => r.map(cell).join(',')).join('\r\n');
+  download(new Blob([txt], { type: 'text/csv;charset=utf-8' }), 'DOE-Survey-' + t.name.replace(/\s+/g, '-') + '-' + stamp() + '.csv');
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('Excel library could not load')); document.head.appendChild(s); });
+}
+async function exportAll() {
+  const T = tables();
+  try {
+    await loadXLSX();
+    const wb = XLSX.utils.book_new();
+    ['subs', 'lines', 'unlisted', 'stores'].forEach(k => { const ws = XLSX.utils.aoa_to_sheet([T[k].h].concat(T[k].rows)); ws['!autofilter'] = { ref: ws['!ref'] }; XLSX.utils.book_append_sheet(wb, ws, T[k].name); });
+    XLSX.writeFile(wb, 'DOE-Energy-Label-Survey-' + stamp() + '.xlsx');
+  } catch (e) { toast(e.message + ' — downloading CSV files instead.', 'bad'); ['subs', 'lines', 'unlisted', 'stores'].forEach(k => csv(T[k])); }
+}
+
+/* ---------------- events ---------------- */
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.f && t.type === 'search') { F[t.dataset.f] = t.value; F._focus = t.dataset.focus; renderTab(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.f && t.tagName === 'SELECT') { F[t.dataset.f] = t.value; renderTab(); }
+  else if (t.dataset.cls) {
+    const s = A.byKey[t.dataset.k], cur = DIRTY[s.key] || { ob: s.ob, pr: s.pr }; cur[t.dataset.cls] = t.value;
+    if (cur.ob === s.ob && cur.pr === s.pr) delete DIRTY[s.key]; else DIRTY[s.key] = cur;
+    renderTab();
+  } else if (t.id === 'bulkOb' || t.id === 'bulkPr') {
+    const f = t.id === 'bulkOb' ? 'ob' : 'pr', q = F.mdq.toLowerCase();
+    A.storeList.filter(s => (!F.mdRegion || s.region === F.mdRegion) && (!q || (s.name + ' ' + s.ts + ' ' + s.region).toLowerCase().indexOf(q) >= 0)).forEach(s => {
+      const cur = DIRTY[s.key] || { ob: s.ob, pr: s.pr }; cur[f] = t.value;
+      if (cur.ob === s.ob && cur.pr === s.pr) delete DIRTY[s.key]; else DIRTY[s.key] = cur;
+    });
+    renderTab();
+  } else if (t.dataset.usel) { if (t.checked) USEL[t.dataset.usel] = 1; else delete USEL[t.dataset.usel]; renderTab(); }
+  else if (t.id === 'uall') { document.querySelectorAll('[data-usel]:not(:disabled)').forEach(c => { if (t.checked) USEL[c.dataset.usel] = 1; else delete USEL[c.dataset.usel]; }); renderTab(); }
+});
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'pwf') return;
+  e.preventDefault();
+  const r = await post({ action: 'changeAdminKey', oldKey: $('#pw0').value, newKey: $('#pw1').value });
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Password changed', 'ok'); load(true);
+});
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,tr,.kpi'); if (!t || !A) return;
+  const d = t.dataset;
+  if (d.st) { F.st = d.st; renderTab(); }
+  else if (d.region) { F.region = d.region; F.st = 'ALL'; F.q = ''; TAB = 'stores'; sync(); }
+  else if (d.ts) { F.q = d.ts; F.region = ''; F.st = 'ALL'; TAB = 'stores'; sync(); }
+  else if (d.goBu) { F.bu = d.goBu; TAB = 'bu'; sync(); }
+  else if (d.bu && t.classList.contains('kpi')) { F.bu = d.bu; renderTab(); }
+  else if (d.model) {
+    const ss = A.active.filter(s => s.items.some(l => l[0] === F.bu && l[1] === d.model));
+    modal(d.model + ' — ' + ss.length + ' store(s)', '<div class="tw"><table><thead><tr><th>Store</th><th>TS</th><th>Region</th><th>Ref.</th></tr></thead><tbody>' + ss.map(s => '<tr><td>' + esc(s.store) + '</td><td>' + esc(s.ts) + '</td><td>' + esc(s.region) + '</td><td>' + esc(s.id) + '</td></tr>').join('') + '</tbody></table></div>');
+  }
+  else if (d.view) viewSub(d.view);
+  else if (d.reopen) reopen(d.reopen);
+  else if (d.release) releaseLock(d.release);
+  else if (d.exp) { if (d.exp === 'all') exportAll(); else csv(tables()[d.exp]); }
+  else if (d.ustat) {
+    const ids = Object.keys(USEL); if (!ids.length) return;
+    const r = await post({ action: 'setUnlisted', ids: ids, status: d.ustat });
+    if (!r.ok) return toast(r.error, 'bad');
+    Object.keys(USEL).forEach(k => delete USEL[k]); toast(r.changed + ' updated', 'ok'); load(true);
+  }
+  else if (d.addunl) { const u = A.unl.find(x => x.id === d.addunl); F.mdBu = u.bu; editModel('ADD', null, { code: u.code, desc: u.name }); }
+  else if (d.mdbu) { F.mdBu = d.mdbu; renderTab(); }
+  else if (d.addmodel) editModel('ADD');
+  else if (d.mop) editModel(d.mop, d.code);
+  else if (t.id === 'saveCls') {
+    t.disabled = true; t.textContent = 'Saving…';
+    const r = await post({ action: 'saveStoreSettings', rows: Object.keys(DIRTY).map(k => ({ key: k, ob: DIRTY[k].ob, pr: DIRTY[k].pr })) });
+    if (!r.ok) { toast(r.error, 'bad'); renderTab(); return; }
+    Object.keys(DIRTY).forEach(k => delete DIRTY[k]); toast(r.changed + ' store(s) saved', 'ok'); load(true);
+  }
+  else if (t.id === 'undoCls') { Object.keys(DIRTY).forEach(k => delete DIRTY[k]); renderTab(); }
+  else if (t.id === 'saveLock') { const r = await post({ action: 'saveSettings', lockMinutes: +$('#lockMin').value }); if (!r.ok) return toast(r.error, 'bad'); toast('Saved', 'ok'); load(true); }
+  else if (t.id === 'toggleOpen') {
+    const open = !A.settings.open;
+    const ok = await modal(open ? 'Re-open the survey?' : 'Close the survey?', '<p>' + (open ? 'Respondents will be able to submit again.' : 'Respondents will no longer be able to submit. Saved drafts are kept.') + '</p>', [{ t: 'Cancel', v: false }, { t: 'Yes', v: true, primary: true }]);
+    if (!ok) return;
+    const r = await post({ action: 'saveSettings', open: open }); if (!r.ok) return toast(r.error, 'bad'); load(true);
+  }
+});
+function sync() { document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === TAB)); renderTab(); window.scrollTo(0, 0); }
+
+if (!/^https:\/\//.test(API)) $('#root').innerHTML = '<div class="loading">Setup needed: set API_URL in admin.html to the Web app URL.</div>';
+else if (TOKEN) load(); else viewLogin();
+</script>
+</body>
+</html>

@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DOE Energy Label Compliance Survey</title>
+<meta name="theme-color" content="#1428A0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --blue:#1428A0;--blue-2:#2440c4;--blue-soft:#e9edfb;--ink:#101521;--muted:#5b6374;--line:#dde2ec;--bg:#f2f4f8;--card:#fff;
+  --ok:#0e7a44;--ok-soft:#e2f4ea;--warn:#9a5600;--warn-soft:#fdf0db;--bad:#bf2229;--bad-soft:#fde5e6;--grey:#a2a8b4;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--r:14px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:20;background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+.brand{flex:1;min-width:0}
+.brand small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;font-weight:600}
+.brand b{display:block;font-size:17px;font-weight:800;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.16);white-space:nowrap}
+.sync.err{background:#ffd8d8;color:var(--bad)}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+.deadline{background:#0b1a6b;color:#fff;padding:12px 16px;text-align:center}
+.deadline h1{margin:0;font-size:15px;letter-spacing:.06em;font-weight:800}
+.deadline p{margin:3px 0 0;font-size:13.5px;font-weight:700;color:#ffd75e}
+.deadline .cd{font-size:12px;opacity:.85;font-weight:500;color:#fff}
+body.compact .deadline{padding:6px 12px}
+body.compact .deadline h1,body.compact .deadline .cd{display:none}
+body.compact .deadline p{margin:0;font-size:12px}
+.steps{display:flex;gap:4px;margin:14px 0 6px;padding:0;list-style:none}
+.steps li{flex:1;text-align:center}
+.steps button{all:unset;cursor:pointer;display:block;width:100%;padding:4px 0}
+.steps .bar{height:6px;border-radius:3px;background:#d4d9e4}
+.steps .lb{font-size:11.5px;font-weight:700;color:var(--muted);margin-top:5px;letter-spacing:.03em}
+.steps li.done .bar{background:var(--blue)}
+.steps li.on .bar{background:var(--blue-2);box-shadow:0 0 0 2px #b9c4f3}
+.steps li.on .lb{color:var(--blue)}
+.steps button:disabled{cursor:default;opacity:.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
+.card h2{margin:0 0 4px;font-size:18px;font-weight:800}
+.card .sub{margin:0 0 12px;color:var(--muted);font-size:14px}
+label.f{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+label.f:first-of-type{margin-top:4px}
+select,input[type=text],input[type=search]{width:100%;min-height:50px;border:1.5px solid #c9d0dd;border-radius:12px;background:#fff;padding:10px 12px;font-size:16px}
+select:focus,input:focus{outline:3px solid #b9c4f3;border-color:var(--blue)}
+select:disabled{background:#eef0f4;color:var(--grey)}
+.hint{font-size:13px;color:var(--muted);margin-top:6px}
+.note{border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+.note.ok{background:var(--ok-soft);color:var(--ok)}
+.note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.bad{background:var(--bad-soft);color:var(--bad)}
+.note.info{background:var(--blue-soft);color:var(--blue)}
+.note b{font-weight:800}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1.5px solid #c9d0dd;border-radius:12px;padding:13px 14px;cursor:pointer;background:#fff}
+.opt input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--blue);flex:none}
+.opt b{display:block;font-size:15.5px}
+.opt span{display:block;font-size:13px;color:var(--muted)}
+.opt:has(input:checked){border-color:var(--blue);background:var(--blue-soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 18px;border-radius:12px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}
+.btn.ghost{background:#fff;color:var(--blue)}
+.btn.light{background:var(--blue-soft);border-color:var(--blue-soft);color:var(--blue)}
+.btn.danger{background:#fff;color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.block{width:100%}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.navbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.navbar .wrap{display:flex;gap:10px;padding:0}
+.navbar .btn{flex:1}
+.navbar .btn.ghost{flex:0 0 34%}
+/* model list */
+.bu-head{position:sticky;top:58px;z-index:10;background:var(--bg);padding:10px 0 8px}
+.bu-title{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
+.bu-title h2{margin:0;font-size:19px;font-weight:800;flex:1}
+.count{font-size:13px;font-weight:800;background:var(--blue);color:#fff;border-radius:999px;padding:3px 10px}
+.count.zero{background:#cfd5e0;color:#3b4252}
+.search{position:relative}
+.search input{padding-left:42px;padding-right:44px}
+.search svg{position:absolute;left:13px;top:15px;width:20px;height:20px;color:var(--muted)}
+.search .clr{position:absolute;right:6px;top:6px;width:38px;height:38px;border:0;background:none;font-size:20px;color:var(--muted);cursor:pointer}
+.filt{display:flex;gap:8px;margin-top:8px;font-size:13.5px;align-items:center}
+.chip{border:1.5px solid #c9d0dd;background:#fff;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:13px}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.filt .shown{margin-left:auto;color:var(--muted)}
+.mlist{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.m{display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid #edf0f5;cursor:pointer;min-height:58px}
+.m:first-child{border-top:0}
+.m input{width:24px;height:24px;accent-color:var(--blue);flex:none;margin:0}
+.m .c{font-weight:800;font-size:15px;letter-spacing:.01em;word-break:break-all}
+.m .d{font-size:13px;color:var(--muted)}
+.m:has(input:checked){background:var(--blue-soft)}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+.manual h3{margin:0 0 4px;font-size:16px;font-weight:800}
+.mitem{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fafbfd}
+.mitem div{flex:1;min-width:0}
+.mitem b{display:block;word-break:break-word}
+.mitem span{font-size:13px;color:var(--muted);word-break:break-all}
+.mitem button{border:0;background:none;color:var(--bad);font-weight:700;cursor:pointer;padding:8px}
+/* review */
+dl.sum{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:15px}
+dl.sum dt{color:var(--muted);font-size:13.5px;padding-top:1px}
+dl.sum dd{margin:0;font-weight:700;word-break:break-word}
+.rv-bu{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.rv-bu h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px}
+.rv-bu h3 span{flex:1}
+.rv-bu .edit{border:0;background:none;color:var(--blue);font-weight:800;cursor:pointer;font-size:14px;padding:6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{background:var(--blue-soft);color:var(--blue);border-radius:8px;padding:4px 9px;font-size:13.5px;font-weight:700;word-break:break-all}
+.tag.man{background:var(--warn-soft);color:var(--warn)}
+.none{color:var(--muted);font-size:14px}
+.check{display:flex;gap:12px;align-items:flex-start;margin-top:14px;font-size:14.5px;cursor:pointer}
+.check input{width:24px;height:24px;accent-color:var(--blue);flex:none;margin:0}
+/* confirmation */
+.receipt{background:#fff;border:2px solid var(--ok);border-radius:18px;overflow:hidden;margin:14px 0}
+.receipt .hd{background:var(--ok);color:#fff;text-align:center;padding:18px 14px}
+.receipt .hd .tick{width:54px;height:54px;border-radius:50%;background:#fff;color:var(--ok);display:grid;place-items:center;margin:0 auto 8px;font-size:32px;font-weight:900}
+.receipt .hd b{display:block;font-size:21px;letter-spacing:.04em}
+.receipt .hd span{font-size:13px;opacity:.95}
+.receipt .ref{text-align:center;padding:12px;border-bottom:1px dashed var(--line)}
+.receipt .ref small{display:block;color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.receipt .ref b{font-size:22px;letter-spacing:.04em;color:var(--blue)}
+.receipt .bd{padding:14px 16px}
+.receipt dl.sum{font-size:14.5px}
+.receipt .rv-bu{padding-top:10px;margin-top:10px}
+.receipt .rv-bu h3{font-size:14.5px;margin-bottom:6px}
+.instr{background:#fff7d6;border:1.5px solid #e8c547;color:#5a4300;border-radius:14px;padding:13px 14px;font-weight:700;font-size:14.5px;margin:12px 0}
+/* modal + toast */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,15,30,.55);display:grid;place-items:center;padding:18px}
+.modal .box{background:#fff;border-radius:18px;max-width:440px;width:100%;padding:20px;max-height:88vh;overflow:auto}
+.modal h3{margin:0 0 8px;font-size:19px}
+.modal p{margin:0 0 10px;color:#2b3242}
+.modal .acts{display:flex;gap:10px;margin-top:14px}
+.modal .acts .btn{flex:1}
+.mdead{border-radius:14px;background:#0b1a6b;color:#fff;padding:14px;text-align:center;margin-bottom:12px}
+.mdead b{display:block;font-size:14px;letter-spacing:.05em}
+.mdead span{display:block;color:#ffd75e;font-weight:800;margin-top:4px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#1b2030;color:#fff;padding:11px 16px;border-radius:12px;font-size:14.5px;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.bad{background:var(--bad)}
+.toast.ok{background:var(--ok)}
+.loading{padding:40px 10px;text-align:center;color:var(--muted)}
+.spin{width:30px;height:30px;border:3px solid #cdd3e0;border-top-color:var(--blue);border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.src{font-size:12px;color:var(--muted);text-align:center;margin:18px 0 6px}
+/* old vs new DOE label guide */
+.guide{background:#fff;border:1.5px solid #e8c547;border-radius:var(--r);margin:12px 0;overflow:hidden}
+.guide summary{cursor:pointer;list-style:none;padding:13px 14px;font-weight:800;font-size:15px;background:#fff7d6;color:#5a4300;display:flex;gap:8px;align-items:center}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary::after{content:'▾';margin-left:auto;transition:transform .2s}
+.guide[open] summary::after{transform:rotate(180deg)}
+.guide .gb{padding:12px 14px}
+.guide img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.guide .zoom{display:block;text-align:center;font-size:13px;font-weight:700;color:var(--blue);margin:6px 0 10px}
+.guide ul{margin:0;padding-left:20px;font-size:14px}
+.guide li{margin:6px 0}
+.guide .tl{font-size:13px;color:var(--muted);margin-top:8px;font-style:italic}
+.lb-old{color:var(--bad);font-weight:800}.lb-new{color:var(--ok);font-weight:800}
+.resume{border:2px solid var(--blue);background:var(--blue-soft)}
+.resume h2{color:var(--blue)}
+.pill{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:2px 7px;margin-left:4px;vertical-align:middle}
+.pill.c{background:var(--ok-soft);color:var(--ok)}
+.pill.i{background:var(--warn-soft);color:var(--warn)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><small>Samsung CE · RMAS</small><b>DOE Energy Label Survey</b></div>
+  <span class="sync" id="sync">…</span>
+</header>
+<div class="deadline" id="deadline">
+  <h1>DOE ENERGY LABEL COMPLIANCE SURVEY</h1>
+  <p>DEADLINE: MONDAY, DECEMBER 7, 2026 – END OF DAY</p>
+  <div class="cd" id="countdown"></div>
+</div>
+
+<div class="wrap">
+  <ol class="steps" id="steps"></ol>
+  <main id="app"><div class="loading"><div class="spin"></div>Loading stores and models…</div></main>
+  <div class="src" id="src"></div>
+</div>
+
+<nav class="navbar" id="navbar" hidden>
+  <div class="wrap"><button class="btn ghost" id="back">Back</button><button class="btn" id="next">Next</button></div>
+</nav>
+
+<script>
+/* ================= CONFIG =================
+   I-paste dito ang Web app URL ng Code.gs (Deploy → Web app). Walang password o Sheets key dito. */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxHGiiQv0haNo36NZ-LsB_QaoaLmEFbSwxl3XKOMXOvfHZdhGCljZLE2_Vn5xU_-fPT/exec';
+/* ========================================== */
+const API = String(window.DOE_API_URL || API_URL).trim();
+const BUS = ['AV', 'HA', 'AC'];
+const BU_NAME = { AV: 'AV – Audio Visual', HA: 'HA – Home Appliances', AC: 'AC – Air Conditioning' };
+const STEP_NAMES = ['Store', 'AV', 'HA', 'AC', 'Review'];
+const C_REG = 'Regular', C_OP = 'Outbase – With Promoter', C_ON = 'Outbase – Non-Promoter';
+const LS_DRAFT = 'doe:draft:v1', LS_DEV = 'doe:device', LS_DATA = 'doe:data:v1', LS_LAST = 'doe:lastReceipt:v1';
+const DEADLINE = new Date('2026-12-07T23:59:59+08:00');
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => ((self.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/-/g, '');
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const tight = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+let DEVICE = localStorage.getItem(LS_DEV);
+if (!DEVICE) { DEVICE = 'D' + uid(); try { localStorage.setItem(LS_DEV, DEVICE); } catch (e) {} }
+
+let DATA = null, STORES = [], BYKEY = {}, MODELS = {}, MBY = {}, LOCKMIN = 30, OPEN = true;
+let D = null;          // current draft
+let STEP = 0;          // 0 store · 1 AV · 2 HA · 3 AC · 4 review · 5 done
+let CLAIMED = null;    // store key this device holds on the server
+let CLAIM_MSG = null;  // {type, html} message under the store select
+let RESUME = null;     // draft found on open (shows the "Continue Previous Survey" card)
+let RECEIPT = null;
+const UI = { q: { AV: '', HA: '', AC: '' }, only: { AV: false, HA: false, AC: false } };
+
+function newDraft(keep) {
+  return { v: 1, token: uid(), region: keep ? keep.region : '', ts: keep ? keep.ts : '', storeKey: '', storeName: '', cls: '', rtype: '', rname: '',
+    sel: { AV: [], HA: [], AC: [] }, man: { AV: [], HA: [], AC: [] }, step: 0, confirmNone: false, accurate: false, updatedAt: 0 };
+}
+function fixDraft(d) {
+  const n = newDraft();
+  if (!d || d.v !== 1) return n;
+  Object.keys(n).forEach(k => { if (d[k] === undefined) d[k] = n[k]; });
+  BUS.forEach(b => { if (!Array.isArray(d.sel[b])) d.sel[b] = []; if (!Array.isArray(d.man[b])) d.man[b] = []; });
+  return d;
+}
+const hasAnswers = d => d && (d.cls || d.rname || BUS.some(b => d.sel[b].length || d.man[b].length));
+const total = d => BUS.reduce((n, b) => n + d.sel[b].length + d.man[b].length, 0);
+
+/* ---------------- server ---------------- */
+async function apiPost(body, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 30000);
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal });
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+async function loadData() {
+  const r = await fetch(API + '?action=survey&t=' + Date.now());
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Server error');
+  return j;
+}
+function setData(j) {
+  DATA = j; LOCKMIN = j.lockMinutes || 30; OPEN = j.open !== false;
+  STORES = j.stores.map(r => ({ key: r[0], id: r[1], name: r[2], ts: r[3], region: r[4], ob: r[5], pr: r[6], status: r[7], who: r[8], at: r[9] }));
+  BYKEY = {}; STORES.forEach(s => { BYKEY[s.key] = s; });
+  BUS.forEach(b => {
+    MBY[b] = {};
+    MODELS[b] = (j.models[b] || []).map(r => {
+      const m = { code: r[0], desc: r[1] || '', cat: r[2] || '' };
+      m.hay = (m.code + ' ' + m.desc + ' ' + m.cat).toLowerCase(); m.t = tight(m.code + m.desc);
+      MBY[b][m.code] = m; return m;
+    });
+  });
+  if (CLAIMED && BYKEY[CLAIMED] && BYKEY[CLAIMED].status !== 'C') { BYKEY[CLAIMED].status = 'M'; }
+  const s = j.source || {};
+  $('#src').textContent = 'Stores: ' + (s.org || '—') + (s.orgStale ? ' (offline copy)' : '') + ' · Models: ' + (s.models || '—') + (s.modelsStale ? ' (offline copy)' : '');
+}
+
+/* ---------------- draft saving ---------------- */
+let syncT = null, syncing = false, again = false;
+function setSync(state, extra) {
+  const el = $('#sync'); el.className = 'sync';
+  if (state === 'saved') el.textContent = '✓ Saved' + (extra ? ' ' + String(extra).slice(11, 16) : '');
+  else if (state === 'saving') el.textContent = 'Saving…';
+  else if (state === 'local') el.textContent = '✓ Saved on phone';
+  else if (state === 'offline') { el.textContent = 'Offline · saved on phone'; el.className = 'sync err'; }
+  else if (state === 'error') { el.textContent = 'Not synced'; el.className = 'sync err'; el.title = extra || ''; }
+  else el.textContent = state;
+}
+function lockName() {
+  if (!D.rname) return '';
+  return D.rname + (D.rtype ? ' (' + D.rtype + ')' : '');
+}
+// While the "Continue Previous Survey" card is up and no new store is chosen, keep that draft on the phone.
+function persist() { lsSet(LS_DRAFT, RESUME && !D.storeKey ? RESUME : D); }
+function touch() {
+  D.updatedAt = Date.now(); D.step = STEP;
+  persist();
+  setSync('local');
+  clearTimeout(syncT); syncT = setTimeout(syncNow, 1200);
+}
+async function syncNow() {
+  clearTimeout(syncT);
+  if (!CLAIMED || CLAIMED !== D.storeKey || STEP === 5) return;
+  if (syncing) { again = true; return; }
+  syncing = true; setSync('saving');
+  try {
+    const r = await apiPost({ action: 'saveDraft', deviceId: DEVICE, storeKey: D.storeKey, name: lockName(), draft: D }, 25000);
+    if (r.ok) setSync('saved', r.savedAt);
+    else if (r.code === 'LOCKED') lostStore(r, 'locked');
+    else if (r.code === 'COMPLETED') lostStore(r, 'completed');
+    else setSync('error', r.error);
+  } catch (e) { setSync('offline'); }
+  syncing = false;
+  if (again) { again = false; syncNow(); }
+}
+function flushOnExit() {
+  if (!CLAIMED || CLAIMED !== D.storeKey || STEP === 5) return;
+  try {
+    fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'saveDraft', deviceId: DEVICE, storeKey: D.storeKey, name: lockName(), draft: D }) });
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { persist(); flushOnExit(); } });
+window.addEventListener('pagehide', () => { persist(); });
+window.addEventListener('online', () => { if (CLAIMED) syncNow(); });
+// keep the store reserved while the survey is open on screen
+setInterval(() => { if (CLAIMED && document.visibilityState === 'visible' && STEP < 5) syncNow(); }, 60000 * Math.max(1, Math.min(4, Math.floor(LOCKMIN / 3))));
+
+function lostStore(r, why) {
+  const name = D.storeName || (BYKEY[D.storeKey] || {}).name || 'this store';
+  if (BYKEY[D.storeKey]) BYKEY[D.storeKey].status = why === 'completed' ? 'C' : 'I';
+  CLAIMED = null;
+  setSync('error', r.error);
+  modal(why === 'completed' ? 'Store already completed' : 'Store taken by another user',
+    why === 'completed'
+      ? '<p><b>' + esc(name) + '</b> has already been submitted' + (r.subId ? ' (Ref. ' + esc(r.subId) + ')' : '') + '. It cannot be answered again.</p><p>If this is a mistake, please contact the RMAS Team.</p>'
+      : '<p>Your reservation for <b>' + esc(name) + '</b> expired after ' + LOCKMIN + ' minutes without activity, and <b>' + esc(r.by) + '</b> is now answering it.</p><p>Your answers are still saved on this phone. Please coordinate with the RMAS Team.</p>',
+    [{ t: 'OK', primary: true }]);
+  if (why !== 'completed') RESUME = D;   // answers stay on the phone; "Continue" tries the store again
+  D = newDraft(D); persist();
+  CLAIM_MSG = null;
+  go(0);
+}
+
+/* ---------------- UI helpers ---------------- */
+let toastT;
+function toast(msg, kind) {
+  let el = $('.toast'); if (!el) { el = document.createElement('div'); document.body.appendChild(el); }
+  el.className = 'toast ' + (kind || ''); el.textContent = msg; el.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3800);
+}
+function modal(title, html, buttons) {
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = '<div class="box"><h3>' + esc(title) + '</h3>' + html + '<div class="acts"></div></div>';
+    (buttons || [{ t: 'OK', primary: true }]).forEach((b, i) => {
+      const x = document.createElement('button'); x.className = 'btn ' + (b.primary ? '' : 'ghost') + (b.danger ? ' danger' : ''); x.textContent = b.t;
+      x.onclick = () => { m.remove(); res(b.v !== undefined ? b.v : i); };
+      m.querySelector('.acts').appendChild(x);
+    });
+    document.body.appendChild(m);
+    m.querySelector('.acts .btn:last-child').focus();
+  });
+}
+const confirmBox = (title, html, yes, no) => modal(title, html, [{ t: no || 'Cancel', v: false }, { t: yes || 'Yes', v: true, primary: true }]);
+
+function countdown() {
+  const ms = DEADLINE - Date.now(), el = $('#countdown');
+  if (ms <= 0) { el.textContent = 'The deadline has passed.'; el.style.color = '#ffb4b4'; return; }
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+  el.textContent = (d ? d + ' day' + (d > 1 ? 's' : '') + ' ' : '') + h + ' hr ' + (d ? '' : m + ' min ') + 'left';
+}
+// Photo + notes so respondents can tell an OLD DOE label from a NEW one (new labels are not part of the survey)
+function guideHtml(open) {
+  return '<details class="guide"' + (open ? ' open' : '') + '><summary>📷 OLD or NEW DOE label? How to check</summary><div class="gb">' +
+    '<img src="doe-label-guide.webp" alt="Samsung guide: old energy label (left), new energy label (right) and starless energy label (bottom)" width="732" height="862">' +
+    '<a class="zoom" href="doe-label-guide.webp" target="_blank" rel="noopener">Tap to open the photo full size</a>' +
+    '<ul>' +
+    '<li><span class="lb-old">OLD label — TICK this model.</span> All <b>5 stars are fully coloured</b> and the slogan reads “More stars and higher rating means more savings”.</li>' +
+    '<li><span class="lb-new">NEW label — do NOT tick.</span> Stars show the actual rating: some stars are <b>empty / outline only</b> (e.g. 3 of 5, 2 of 5).</li>' +
+    '<li><span class="lb-new">STARLESS label — do NOT tick.</span> No stars at all; slogan reads “A higher Energy Efficiency Rating means more savings” (washing machine, monitor, TV).</li>' +
+    '<li><span class="lb-old">NO label installed — TICK this model.</span></li>' +
+    '<li>The rating number can be the same on old and new labels (e.g. 4.97, 10.2), so check the <b>stars</b>, not the number.</li>' +
+    '</ul><div class="tl">Tick lang ang model na LUMA ang DOE label (5 buong bituin) o WALANG label. Huwag nang isama ang may BAGO nang label (may bakanteng bituin o walang bituin).</div>' +
+    '</div></details>';
+}
+function showReminder() {
+  modal('Reminder', '<div class="mdead"><b>DOE ENERGY LABEL COMPLIANCE SURVEY</b><span>DEADLINE: MONDAY, DECEMBER 7, 2026 – END OF DAY</span></div>' +
+    '<p>All TS must ensure that their assigned stores have completed the DOE Energy Label Compliance Survey before the deadline.</p>' +
+    '<p>Tick only the displayed Samsung models with an <b>OLD</b> or <b>missing</b> DOE Energy Label. Models that already have the <b>NEW</b> label are not included.</p>' +
+    guideHtml(false), [{ t: 'I understand', primary: true }]);
+}
+
+/* ---------------- step bar + nav ---------------- */
+function step0Valid() {
+  return !!(D.storeKey && CLAIMED === D.storeKey && D.cls && D.rtype && D.rname.trim());
+}
+function renderSteps() {
+  const ok0 = step0Valid();
+  $('#steps').innerHTML = STEP === 5 ? '' : STEP_NAMES.map((n, i) =>
+    '<li class="' + (i < STEP ? 'done' : '') + (i === STEP ? ' on' : '') + '"><button data-go="' + i + '"' + (i > 0 && !ok0 ? ' disabled' : '') + ' aria-label="Step ' + (i + 1) + ': ' + n + '">' +
+    '<div class="bar"></div><div class="lb">' + (i + 1) + '. ' + n + (i >= 1 && i <= 3 && (D.sel[BUS[i - 1]].length + D.man[BUS[i - 1]].length) ? ' (' + (D.sel[BUS[i - 1]].length + D.man[BUS[i - 1]].length) + ')' : '') + '</div></button></li>').join('');
+}
+$('#steps').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b && !b.disabled) go(+b.dataset.go); });
+function renderNav() {
+  const nb = $('#navbar'), back = $('#back'), next = $('#next');
+  nb.hidden = STEP === 5 || !DATA;
+  back.hidden = STEP === 0;
+  if (STEP === 4) { next.textContent = 'Submit Survey'; next.disabled = !reviewReady() || !OPEN; }
+  else { next.textContent = STEP === 3 ? 'Review' : 'Next: ' + STEP_NAMES[STEP + 1]; next.disabled = STEP === 0 && !step0Valid(); }
+  renderSteps();
+}
+$('#back').onclick = () => go(Math.max(0, STEP - 1));
+$('#next').onclick = () => {
+  if (STEP === 0 && !step0Valid()) { toast(D.storeKey ? 'Please complete the classification and respondent name.' : 'Please select your store.', 'bad'); return; }
+  if (STEP === 4) return submit();
+  go(STEP + 1);
+};
+function go(n) {
+  if (n > 0 && !step0Valid()) n = 0;
+  STEP = n; D.step = n; persist();
+  render(); window.scrollTo(0, 0);
+}
+function render() {
+  const app = $('#app');
+  document.body.classList.toggle('compact', STEP > 0);
+  if (STEP === 0) app.innerHTML = viewStore();
+  else if (STEP <= 3) { app.innerHTML = viewBU(BUS[STEP - 1]); filterList(BUS[STEP - 1]); }
+  else if (STEP === 4) app.innerHTML = viewReview();
+  else app.innerHTML = viewDone();
+  renderNav();
+}
+
+/* ---------------- step 1: store ---------------- */
+function storeLabel(s) {
+  if (s.status === 'C') return s.name + '  — ✓ COMPLETED';
+  if (s.status === 'I') return s.name + '  — ● IN PROGRESS' + (s.who ? ' (' + s.who + ')' : '');
+  return s.name;
+}
+function viewStore() {
+  const regions = {}, tsList = {};
+  STORES.forEach(s => {
+    const r = regions[s.region] = regions[s.region] || { n: 0, c: 0 }; r.n++; if (s.status === 'C') r.c++;
+    if (s.region === D.region) { const t = tsList[s.ts] = tsList[s.ts] || { n: 0, c: 0 }; t.n++; if (s.status === 'C') t.c++; }
+  });
+  const stores = STORES.filter(s => s.region === D.region && s.ts === D.ts);
+  const st = BYKEY[D.storeKey];
+  let h = '';
+  if (RESUME) {
+    const rs = BYKEY[RESUME.storeKey];
+    h += '<section class="card resume"><h2>Continue Previous Survey</h2><p class="sub">You have an unfinished survey saved on this phone.</p>' +
+      '<dl class="sum"><dt>Store</dt><dd>' + esc(rs ? rs.name : RESUME.storeName) + '</dd><dt>TS</dt><dd>' + esc(RESUME.ts) + '</dd>' +
+      '<dt>Models ticked</dt><dd>' + total(RESUME) + '</dd><dt>Last saved</dt><dd>' + esc(new Date(RESUME.updatedAt).toLocaleString()) + '</dd></dl>' +
+      '<div class="row" style="margin-top:14px"><button class="btn ghost" data-act="discard">Start New</button><button class="btn" data-act="resume">Continue</button></div></section>';
+  }
+  if (!OPEN) h += '<div class="note bad"><b>The survey is closed.</b> Submissions are no longer accepted. Please contact the RMAS Team.</div>';
+  h += '<section class="card"><h2>Store Selection</h2><p class="sub">Select your region, Trade Supervisor and the store you are surveying.</p>' +
+    '<label class="f" for="region">Region</label><select id="region"><option value="">— Select region —</option>' +
+    Object.keys(regions).sort().map(r => '<option value="' + esc(r) + '"' + (r === D.region ? ' selected' : '') + '>' + esc(r) + ' (' + regions[r].c + '/' + regions[r].n + ' done)</option>').join('') + '</select>' +
+    '<label class="f" for="ts">Trade Supervisor (TS)</label><select id="ts"' + (D.region ? '' : ' disabled') + '><option value="">' + (D.region ? '— Select TS —' : 'Select a region first') + '</option>' +
+    Object.keys(tsList).sort().map(t => '<option value="' + esc(t) + '"' + (t === D.ts ? ' selected' : '') + '>' + esc(t) + ' (' + tsList[t].c + '/' + tsList[t].n + ' done)</option>').join('') + '</select>' +
+    '<label class="f" for="store">Store</label><select id="store"' + (D.ts ? '' : ' disabled') + '><option value="">' + (D.ts ? '— Select store (' + stores.length + ') —' : 'Select a TS first') + '</option>' +
+    stores.map(s => '<option value="' + esc(s.key) + '"' + (s.key === D.storeKey ? ' selected' : '') + (s.status === 'C' ? ' disabled' : '') + '>' + esc(storeLabel(s)) + '</option>').join('') + '</select>' +
+    (D.ts ? '<div class="hint">Greyed-out stores are already COMPLETED.</div>' : '') +
+    (CLAIM_MSG ? '<div class="note ' + CLAIM_MSG.type + '">' + CLAIM_MSG.html + '</div>' : '') +
+    '</section>';
+  if (st && CLAIMED === st.key) h += viewClassify(st);
+  return h;
+}
+function viewClassify(st) {
+  const known = st.ob === 'Y' ? 'O' : st.ob === 'N' ? 'R' : '';
+  const choices = known === 'O' ? [C_OP, C_ON] : known === 'R' ? [C_REG] : [C_REG, C_OP, C_ON];
+  const desc = {
+    [C_REG]: 'Regular / non-outbase store. TS or the store promoter may answer.',
+    [C_OP]: 'The assigned promoter answers. Eligible for a soft copy of the DOE label for temporary printing.',
+    [C_ON]: 'No promoter. The assigned TS answers.'
+  };
+  let h = '<section class="card"><h2>Store Classification</h2><p class="sub">' +
+    (known === 'O' ? 'This is an <b>Outbase</b> store. Choose the setup below.' : known === 'R' ? 'This is a <b>Regular</b> (non-outbase) store.' : 'Choose how this store is set up.') + '</p><div class="opts">' +
+    choices.map(c => '<label class="opt"><input type="radio" name="cls" value="' + esc(c) + '"' + (D.cls === c ? ' checked' : '') + '><div><b>' + esc(c) + '</b><span>' + desc[c] + '</span></div></label>').join('') + '</div>';
+  if (D.cls === C_REG) {
+    h += '<label class="f">Who is answering this survey?</label><div class="opts">' +
+      [['TS', 'Trade Supervisor (TS)'], ['Promoter', 'Store Promoter']].map(o => '<label class="opt"><input type="radio" name="rtype" value="' + o[0] + '"' + (D.rtype === o[0] ? ' checked' : '') + '><div><b>' + o[1] + '</b></div></label>').join('') + '</div>';
+  }
+  if (D.cls === C_OP) h += '<div class="note info">The <b>promoter</b> accomplishes this survey. This store is eligible to receive a <b>soft copy of the DOE Energy Label</b> for temporary printing.</div>';
+  if (D.cls === C_ON) h += '<div class="note info">The <b>assigned TS</b> accomplishes this survey.</div>';
+  if (D.rtype) {
+    h += '<label class="f" for="rname">' + (D.rtype === 'TS' ? 'Trade Supervisor name' : 'Promoter full name') + '</label>' +
+      '<input type="text" id="rname" autocomplete="name" maxlength="80" value="' + esc(D.rname) + '" placeholder="' + (D.rtype === 'TS' ? 'Your full name' : 'Promoter\'s full name') + '">' +
+      '<div class="hint">All information submitted must be accurate.</div>';
+  }
+  return h + '</section>';
+}
+function setClass(c) {
+  D.cls = c;
+  if (c === C_OP) D.rtype = 'Promoter'; else if (c === C_ON) D.rtype = 'TS';
+  else if (D.rtype !== 'TS' && D.rtype !== 'Promoter') D.rtype = '';
+  if (D.rtype === 'TS' && !D.rname) D.rname = D.ts;
+  if (D.rtype === 'Promoter' && D.rname === D.ts) D.rname = '';
+}
+function presetClass(st) {
+  if (D.cls) return;
+  if (st.ob === 'Y') { if (st.pr === 'Y') setClass(C_OP); else if (st.pr === 'N') setClass(C_ON); }
+  else if (st.ob === 'N') setClass(C_REG);
+}
+$('#app').addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'region') { await changeStore('', () => { D.region = t.value; D.ts = ''; }); }
+  else if (t.id === 'ts') { await changeStore('', () => { D.ts = t.value; }); }
+  else if (t.id === 'store') { await changeStore(t.value); }
+  else if (t.name === 'cls') { setClass(t.value); touch(); render(); focusName(); }
+  else if (t.name === 'rtype') { D.rtype = t.value; if (t.value === 'TS' && !D.rname) D.rname = D.ts; if (t.value === 'Promoter' && D.rname === D.ts) D.rname = ''; touch(); render(); focusName(); }
+  else if (t.dataset.code) { toggleModel(t.dataset.bu, t.dataset.code, t.checked); }
+  else if (t.id === 'confirmNone') { D.confirmNone = t.checked; touch(); renderNav(); }
+  else if (t.id === 'accurate') { D.accurate = t.checked; touch(); renderNav(); }
+});
+$('#app').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'rname') { D.rname = t.value; touch(); renderNav(); }
+  else if (t.dataset.search) { UI.q[t.dataset.search] = t.value; filterList(t.dataset.search); }
+});
+function focusName() { const n = $('#rname'); if (n && !n.value) n.focus(); }
+
+async function changeStore(key, apply) {
+  const prev = D.storeKey;
+  if (prev && prev !== key) {
+    if (hasAnswers(D)) {
+      const ok = await confirmBox('Change store?', '<p>Your answers for <b>' + esc(D.storeName) + '</b> will be cleared and the store will be released for others.</p>', 'Change store');
+      if (!ok) { render(); return; }
+    }
+    const old = prev; CLAIMED = null;
+    apiPost({ action: 'release', deviceId: DEVICE, storeKey: old }, 15000).catch(() => {});
+    if (BYKEY[old] && BYKEY[old].status === 'M') BYKEY[old].status = 'P';
+    const keep = { region: D.region, ts: D.ts };
+    D = newDraft(keep);
+  }
+  if (RESUME && key && key === RESUME.storeKey) { D = RESUME; RESUME = null; CLAIM_MSG = null; await claim(key, true); return; }
+  if (RESUME && key) {
+    const ok = await confirmBox('Start a different store?', '<p>Your unfinished survey for <b>' + esc(RESUME.storeName) + '</b> will be deleted and that store released.</p>', 'Delete and continue');
+    if (!ok) { render(); return; }
+    if (RESUME.storeKey && RESUME.storeKey !== key) apiPost({ action: 'release', deviceId: DEVICE, storeKey: RESUME.storeKey }, 15000).catch(() => {});
+    RESUME = null;
+  }
+  if (apply) apply();
+  CLAIM_MSG = null;
+  if (!key) { D.storeKey = ''; D.storeName = ''; touch(); render(); return; }
+  await claim(key);
+}
+
+async function claim(key, resuming) {
+  const st = BYKEY[key];
+  CLAIM_MSG = { type: 'info', html: 'Checking store availability…' };
+  D.storeKey = key; D.storeName = st ? st.name : D.storeName;
+  render();
+  let r;
+  try { r = await apiPost({ action: 'claim', deviceId: DEVICE, storeKey: key, name: lockName() }, 30000); }
+  catch (e) {
+    if (resuming) { RESUME = D; D = newDraft(D); }
+    CLAIM_MSG = { type: 'bad', html: '<b>No connection.</b> The store could not be reserved. Your answers are saved on this phone.' +
+      (resuming ? ' Tap <b>Continue</b> again when you have signal.' : ' <button class="btn light" data-act="retry" style="margin-top:8px;width:100%">Try again</button>') };
+    render(); return false;
+  }
+  if (r.ok) {
+    CLAIMED = key; if (st) st.status = 'M';
+    if (r.lockMinutes) LOCKMIN = r.lockMinutes;
+    if (r.draft && r.draft.storeKey === key && (r.draft.updatedAt || 0) > (D.updatedAt || 0)) {
+      D = fixDraft(r.draft); toast('Restored your saved answers from the server.', 'ok');
+    }
+    if (st) presetClass(st);
+    CLAIM_MSG = { type: 'ok', html: '🔒 <b>Reserved for you.</b> Other users cannot answer this store while you work. It is released automatically after ' + LOCKMIN + ' minutes without activity.' };
+    const back = D.step || 0;
+    if (resuming) STEP = back;
+    touch(); syncNow();
+    if (resuming) { go(back); if (back) toast('Welcome back — continuing where you left off.', 'ok'); return true; }
+    render(); focusName(); return true;
+  }
+  if (resuming && r.code !== 'COMPLETED' && r.code !== 'NOSTORE') RESUME = D;   // keep the answers for a later try
+  D = newDraft(D);
+  if (r.code === 'COMPLETED') {
+    if (st) st.status = 'C';
+    CLAIM_MSG = { type: 'bad', html: '<b>' + esc(st ? st.name : 'This store') + ' is already COMPLETED.</b>' + (r.subId ? ' Ref. ' + esc(r.subId) + '.' : '') + ' It cannot be answered again. Contact RMAS if a correction is needed.' };
+  } else if (r.code === 'LOCKED') {
+    if (st) { st.status = 'I'; st.who = r.by; }
+    CLAIM_MSG = { type: 'warn', html: '<b>⚠ This store is currently being answered by ' + esc(r.by) + '.</b><br>Started ' + esc(r.since || '') + '. If they stop, it will be released automatically after ' + esc(r.freeAt || (LOCKMIN + ' minutes of no activity')) + '. You can also ask the RMAS Team to release it.' };
+  } else {
+    CLAIM_MSG = { type: 'bad', html: esc(r.error || 'Could not reserve this store.') };
+  }
+  touch(); render(); return false;
+}
+
+$('#app').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'resume') {
+    const r = RESUME; RESUME = null; D = r;
+    if (D.storeKey) await claim(D.storeKey, true); else { touch(); render(); }
+  } else if (a === 'discard') {
+    const ok = await confirmBox('Start a new survey?', '<p>Your unfinished answers for <b>' + esc(RESUME.storeName) + '</b> will be deleted and the store released.</p>', 'Delete and start new');
+    if (!ok) return;
+    if (RESUME.storeKey) apiPost({ action: 'release', deviceId: DEVICE, storeKey: RESUME.storeKey }, 15000).catch(() => {});
+    D = newDraft(RESUME); RESUME = null; touch(); render();
+  } else if (a === 'retry') { if (D.storeKey || BYKEY[$('#store') && $('#store').value]) claim(D.storeKey || $('#store').value); }
+  else if (a === 'only') { const bu = b.dataset.bu; UI.only[bu] = !UI.only[bu]; b.setAttribute('aria-pressed', UI.only[bu]); filterList(bu); }
+  else if (a === 'clear') { const bu = b.dataset.bu; UI.q[bu] = ''; const i = $('#q-' + bu); i.value = ''; i.focus(); filterList(bu); }
+  else if (a === 'addman') addManual(b.dataset.bu);
+  else if (a === 'delman') { const bu = b.dataset.bu; D.man[bu].splice(+b.dataset.i, 1); touch(); renderManual(bu); updateCount(bu); }
+  else if (a === 'edit') go(+b.dataset.step);
+  else if (a === 'again') { RECEIPT = null; go(0); }
+  else if (a === 'saveimg') saveImage();
+  else if (a === 'last') { RECEIPT = lsGet(LS_LAST); if (RECEIPT) { STEP = 5; render(); } }
+});
+
+/* ---------------- steps 2–4: models ---------------- */
+function viewBU(bu) {
+  const list = MODELS[bu];
+  return '<div class="bu-head"><div class="bu-title"><h2>' + BU_NAME[bu] + '</h2><span class="count" id="cnt-' + bu + '"></span></div>' +
+    '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+    '<input type="search" id="q-' + bu + '" data-search="' + bu + '" placeholder="Search model name or code" value="' + esc(UI.q[bu]) + '" autocomplete="off" autocapitalize="characters" enterkeyhint="search">' +
+    '<button class="clr" data-act="clear" data-bu="' + bu + '" aria-label="Clear search">×</button></div>' +
+    '<div class="filt"><button class="chip" data-act="only" data-bu="' + bu + '" aria-pressed="' + UI.only[bu] + '">Show ticked only</button><span class="shown" id="shown-' + bu + '"></span></div></div>' +
+    '<div class="note info" style="margin-top:4px">Tick only displayed models with an <b>OLD</b> or <b>missing</b> DOE Energy Label. Do not tick models that already have the <b>NEW</b> label.</div>' +
+    guideHtml(bu === 'AV' && !D.sel.AV.length && !D.man.AV.length) +
+    '<div class="mlist" id="list-' + bu + '">' + list.map(m =>
+      '<label class="m" data-k="' + esc(m.code) + '"><input type="checkbox" data-bu="' + bu + '" data-code="' + esc(m.code) + '"' + (D.sel[bu].indexOf(m.code) >= 0 ? ' checked' : '') + '>' +
+      '<div><div class="c">' + esc(m.code) + '</div>' + (m.desc || m.cat ? '<div class="d">' + esc([m.desc, m.cat].filter(Boolean).join(' · ')) + '</div>' : '') + '</div></label>').join('') +
+    '<div class="empty" id="empty-' + bu + '" hidden>No model matches your search. If the model is displayed in the store, add it below under “Other ' + bu + ' Models”.</div></div>' +
+    '<section class="card manual"><h3>Other ' + bu + ' Models (Not Listed)</h3><p class="sub">Displayed model not in the list above? Enter its complete model name and model code.</p>' +
+    '<label class="f" for="mn-' + bu + '">Complete model name</label><input type="text" id="mn-' + bu + '" maxlength="150" placeholder="e.g. 65&quot; Crystal UHD Smart TV">' +
+    '<label class="f" for="mc-' + bu + '">Model code</label><input type="text" id="mc-' + bu + '" maxlength="60" autocapitalize="characters" placeholder="e.g. UA65DU8000GXXP">' +
+    '<button class="btn light block" style="margin-top:10px" data-act="addman" data-bu="' + bu + '">+ Add unlisted model</button><div id="man-' + bu + '">' + manualHtml(bu) + '</div></section>';
+}
+function manualHtml(bu) {
+  return D.man[bu].map((m, i) => '<div class="mitem"><div><b>' + esc(m.name) + '</b><span>' + esc(m.code) + '</span></div><button data-act="delman" data-bu="' + bu + '" data-i="' + i + '">Remove</button></div>').join('');
+}
+function renderManual(bu) { const el = $('#man-' + bu); if (el) el.innerHTML = manualHtml(bu); }
+function updateCount(bu) {
+  const n = D.sel[bu].length + D.man[bu].length, el = $('#cnt-' + bu);
+  if (el) { el.textContent = n + ' ticked'; el.className = 'count' + (n ? '' : ' zero'); }
+  renderSteps();
+}
+function filterList(bu) {
+  const q = UI.q[bu].toLowerCase().trim(), words = q.split(/\s+/).filter(Boolean), tq = tight(q), only = UI.only[bu];
+  const box = $('#list-' + bu); if (!box) return;
+  let shown = 0;
+  box.querySelectorAll('.m').forEach(el => {
+    const m = MBY[bu][el.dataset.k];
+    const hit = (!words.length || words.every(w => m.hay.indexOf(w) >= 0) || (tq.length >= 3 && m.t.indexOf(tq) >= 0)) && (!only || D.sel[bu].indexOf(m.code) >= 0);
+    el.hidden = !hit; if (hit) shown++;
+  });
+  $('#empty-' + bu).hidden = shown > 0;
+  $('#shown-' + bu).textContent = shown + ' of ' + MODELS[bu].length + ' shown';
+  updateCount(bu);
+}
+function toggleModel(bu, code, on) {
+  const i = D.sel[bu].indexOf(code);
+  if (on && i < 0) D.sel[bu].push(code); else if (!on && i >= 0) D.sel[bu].splice(i, 1);
+  touch(); updateCount(bu);
+}
+function addManual(bu) {
+  const n = $('#mn-' + bu), c = $('#mc-' + bu), name = n.value.trim(), code = c.value.trim().toUpperCase().replace(/\s+/g, '');
+  if (!name || !code) { toast('Please enter both the complete model name and the model code.', 'bad'); (name ? c : n).focus(); return; }
+  if (MBY[bu][code]) {
+    if (D.sel[bu].indexOf(code) < 0) D.sel[bu].push(code);
+    const cb = document.querySelector('#list-' + bu + ' input[data-code="' + CSS.escape(code) + '"]'); if (cb) cb.checked = true;
+    n.value = ''; c.value = ''; touch(); updateCount(bu); toast(code + ' is already in the list — it has been ticked for you.', 'ok'); return;
+  }
+  for (const b of BUS) if (b !== bu && MBY[b][code]) { toast(code + ' is in the ' + b + ' list. Please tick it there instead.', 'bad'); return; }
+  if (D.man[bu].some(m => m.code === code)) { toast(code + ' is already added.', 'bad'); return; }
+  D.man[bu].push({ name: name, code: code }); n.value = ''; c.value = '';
+  touch(); renderManual(bu); updateCount(bu); toast('Added ' + code, 'ok');
+}
+
+/* ---------------- step 5: review ---------------- */
+function reviewReady() { return step0Valid() && D.accurate && (total(D) > 0 || D.confirmNone); }
+function viewReview() {
+  const st = BYKEY[D.storeKey] || {}, n = total(D);
+  let h = '<section class="card"><h2>Review Summary</h2><p class="sub">Check your answers. Tap <b>Edit</b> to change a section.</p>' +
+    '<dl class="sum"><dt>Region</dt><dd>' + esc(D.region) + '</dd><dt>TS Name</dt><dd>' + esc(D.ts) + '</dd><dt>Store Name</dt><dd>' + esc(st.name || D.storeName) + '</dd>' +
+    '<dt>Classification</dt><dd>' + esc(D.cls) + '</dd><dt>Respondent</dt><dd>' + esc(D.rtype) + ' – ' + esc(D.rname) + '</dd></dl>' +
+    '<button class="btn ghost block" style="margin-top:12px" data-act="edit" data-step="0">Edit store details</button>';
+  BUS.forEach((bu, i) => {
+    const sel = D.sel[bu];
+    h += '<div class="rv-bu"><h3><span>Selected ' + bu + ' Models (' + sel.length + ')</span><button class="edit" data-act="edit" data-step="' + (i + 1) + '">Edit</button></h3>' +
+      (sel.length ? '<div class="tags">' + sel.map(c => '<span class="tag">' + esc(c) + '</span>').join('') + '</div>' : '<div class="none">None selected</div>') + '</div>';
+  });
+  const man = BUS.flatMap(bu => D.man[bu].map(m => ({ bu: bu, m: m })));
+  h += '<div class="rv-bu"><h3><span>Manually Added Models (' + man.length + ')</span></h3>' +
+    (man.length ? man.map(x => '<div class="mitem"><div><b>' + esc(x.m.name) + '</b><span>' + x.bu + ' · ' + esc(x.m.code) + '</span></div><button class="edit" style="color:var(--blue)" data-act="edit" data-step="' + (BUS.indexOf(x.bu) + 1) + '">Edit</button></div>').join('') : '<div class="none">None</div>') + '</div></section>';
+  h += '<section class="card">';
+  if (!n) h += '<div class="note warn">No model is ticked. If every displayed Samsung model already has an updated DOE Energy Label, confirm below.</div>' +
+    '<label class="check"><input type="checkbox" id="confirmNone"' + (D.confirmNone ? ' checked' : '') + '><span>I confirm that <b>no displayed Samsung model</b> in this store needs an updated DOE Energy Label.</span></label>';
+  h += '<label class="check"><input type="checkbox" id="accurate"' + (D.accurate ? ' checked' : '') + '><span>I confirm that the information above is <b>accurate and complete</b>.</span></label>' +
+    (OPEN ? '' : '<div class="note bad">The survey is closed. Submissions are no longer accepted.</div>') + '</section>';
+  return h;
+}
+
+let SUBMITTING = false;
+async function submit() {
+  if (SUBMITTING || !reviewReady()) return;
+  const st = BYKEY[D.storeKey] || {};
+  const ok = await confirmBox('Submit survey?', '<p>Store: <b>' + esc(st.name || D.storeName) + '</b><br>Models needing updated DOE label: <b>' + total(D) + '</b></p><p>After submitting, this store will be marked <b>COMPLETED</b> and cannot be answered again.</p>', 'Yes, submit', 'Not yet');
+  if (!ok) return;
+  SUBMITTING = true;
+  const next = $('#next'); next.disabled = true; next.textContent = 'Submitting… please wait';
+  let r;
+  try {
+    r = await apiPost({ action: 'submit', deviceId: DEVICE, token: D.token, storeKey: D.storeKey, classification: D.cls, respondentType: D.rtype,
+      respondentName: D.rname.trim(), models: D.sel, manual: D.man, confirmNone: D.confirmNone }, 90000);
+  } catch (e) {
+    SUBMITTING = false; renderNav();
+    modal('Not submitted', '<p><b>No connection or the server took too long.</b> Your answers are saved on this phone.</p><p>Check your signal and tap <b>Submit Survey</b> again. You will not create a double entry.</p>');
+    return;
+  }
+  SUBMITTING = false;
+  if (r.ok && r.receipt) {
+    RECEIPT = r.receipt; lsSet(LS_LAST, RECEIPT);
+    if (BYKEY[D.storeKey]) BYKEY[D.storeKey].status = 'C';
+    CLAIMED = null; D = newDraft(D); persist(); CLAIM_MSG = null;
+    STEP = 5; render(); window.scrollTo(0, 0); setSync('saved');
+    loadData().then(setData).catch(() => {});
+    return;
+  }
+  renderNav();
+  if (r.code === 'COMPLETED' || r.code === 'LOCKED') return lostStore(r, r.code === 'COMPLETED' ? 'completed' : 'locked');
+  modal('Not submitted', '<p>' + esc(r.error || 'The server did not accept the submission.') + '</p><p>Your answers are saved. Please try again.</p>');
+}
+
+/* ---------------- confirmation ---------------- */
+function viewDone() {
+  const r = RECEIPT; if (!r) return '';
+  const man = BUS.flatMap(bu => (r.manual[bu] || []).map(m => ({ bu: bu, m: m })));
+  return '<div class="receipt" id="receipt"><div class="hd"><div class="tick">✓</div><b>SUCCESSFULLY SUBMITTED</b><span>DOE Energy Label Compliance Survey</span></div>' +
+    '<div class="ref"><small>Submission Reference No.</small><b>' + esc(r.id) + '</b></div><div class="bd">' +
+    '<dl class="sum"><dt>Store</dt><dd>' + esc(r.store) + '</dd><dt>TS Name</dt><dd>' + esc(r.ts) + '</dd><dt>Region</dt><dd>' + esc(r.region) + '</dd>' +
+    '<dt>Submitted</dt><dd>' + esc(r.at) + '</dd><dt>Classification</dt><dd>' + esc(r.classification) + '</dd><dt>Respondent</dt><dd>' + esc(r.respondentType) + ' – ' + esc(r.respondentName) + '</dd></dl>' +
+    BUS.map(bu => '<div class="rv-bu"><h3><span>Selected ' + bu + ' Models (' + r.models[bu].length + ')</span></h3>' +
+      (r.models[bu].length ? '<div class="tags">' + r.models[bu].map(m => '<span class="tag">' + esc(m[0]) + '</span>').join('') + '</div>' : '<div class="none">None</div>') + '</div>').join('') +
+    (man.length ? '<div class="rv-bu"><h3><span>Unlisted Models (' + man.length + ')</span></h3><div class="tags">' + man.map(x => '<span class="tag man">' + x.bu + ' · ' + esc(x.m.code) + '</span>').join('') + '</div></div>' : '') +
+    '</div></div>' +
+    '<div class="instr">📸 Please take a screenshot of this confirmation and send it to the RMAS Team as proof that your assigned store has completed the DOE Energy Label Survey.</div>' +
+    '<button class="btn block" data-act="saveimg">Save Confirmation Image</button>' +
+    '<button class="btn ghost block" style="margin-top:10px" data-act="again">Survey another store</button>';
+}
+function receiptCanvas(r) {
+  const W = 1080, P = 60, c = document.createElement('canvas'), x = c.getContext('2d');
+  const F = (s, w) => (w || 400) + ' ' + s + 'px system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
+  const ops = [];
+  const wrap = (text, font, maxW) => {
+    x.font = font; const out = []; let line = '';
+    String(text).split(/(\s+)/).forEach(w => {
+      const t = line + w;
+      if (x.measureText(t).width > maxW && line.trim()) { out.push(line.trim()); line = w.trimStart(); }
+      else line = t;
+      while (x.measureText(line).width > maxW && line.length > 1) { let k = line.length; while (k > 1 && x.measureText(line.slice(0, k)).width > maxW) k--; out.push(line.slice(0, k)); line = line.slice(k); }
+    });
+    if (line.trim()) out.push(line.trim());
+    return out.length ? out : [''];
+  };
+  let y = 0;
+  ops.push(['rect', 0, 0, W, 300, '#0e7a44']); ops.push(['circle', W / 2, 86, 46, '#fff']); ops.push(['text', '✓', W / 2, 104, F(56, 900), '#0e7a44', 'center']);
+  ops.push(['text', 'SUCCESSFULLY SUBMITTED', W / 2, 192, F(52, 800), '#fff', 'center']);
+  ops.push(['text', 'DOE Energy Label Compliance Survey', W / 2, 246, F(30, 500), '#e6fff0', 'center']);
+  y = 340;
+  ops.push(['text', 'SUBMISSION REFERENCE NO.', W / 2, y, F(24, 700), '#5b6374', 'center']); y += 52;
+  ops.push(['text', r.id, W / 2, y, F(46, 800), '#1428A0', 'center']); y += 40;
+  ops.push(['line', P, y, W - P, y]); y += 54;
+  const field = (k, v) => {
+    ops.push(['text', k, P, y, F(26, 500), '#5b6374']);
+    wrap(v, F(32, 700), W - P - 330).forEach((l, i) => { ops.push(['text', l, 330, y, F(32, 700), '#101521']); y += 44; });
+    y += 8;
+  };
+  field('Store', r.store); field('TS Name', r.ts); field('Region', r.region); field('Date & Time', r.at);
+  field('Classification', r.classification); field('Respondent', r.respondentType + ' – ' + r.respondentName);
+  const group = (title, items, color) => {
+    y += 6; ops.push(['line', P, y - 30, W - P, y - 30]);
+    ops.push(['text', title, P, y + 10, F(30, 800), '#101521']); y += 56;
+    if (!items.length) { ops.push(['text', 'None', P, y, F(28, 400), '#5b6374']); y += 50; return; }
+    wrap(items.join(',  '), F(29, 700), W - 2 * P).forEach(l => { ops.push(['text', l, P, y, F(29, 700), color]); y += 42; });
+    y += 14;
+  };
+  BUS.forEach(bu => group('Selected ' + bu + ' Models (' + r.models[bu].length + ')', r.models[bu].map(m => m[0]), '#1428A0'));
+  const man = BUS.flatMap(bu => (r.manual[bu] || []).map(m => bu + ' · ' + m.code));
+  if (man.length) group('Unlisted Models (' + man.length + ')', man, '#9a5600');
+  y += 10;
+  const note = wrap('Please take a screenshot of this confirmation and send it to the RMAS Team as proof that your assigned store has completed the DOE Energy Label Survey.', F(27, 700), W - 2 * P - 40);
+  ops.push(['rect', P, y, W - 2 * P, note.length * 40 + 40, '#fff7d6', '#e8c547']);
+  y += 48; note.forEach(l => { ops.push(['text', l, P + 20, y, F(27, 700), '#5a4300']); y += 40; });
+  y += 40;
+  ops.push(['text', 'Samsung CE · RMAS · Saved ' + new Date().toLocaleString(), W / 2, y, F(22, 500), '#8a91a0', 'center']); y += 40;
+  c.width = W; c.height = y;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, y);
+  ops.forEach(o => {
+    if (o[0] === 'rect') { x.fillStyle = o[5]; x.fillRect(o[1], o[2], o[3], o[4]); if (o[6]) { x.strokeStyle = o[6]; x.lineWidth = 3; x.strokeRect(o[1], o[2], o[3], o[4]); } }
+    else if (o[0] === 'circle') { x.fillStyle = o[4]; x.beginPath(); x.arc(o[1], o[2], o[3], 0, Math.PI * 2); x.fill(); }
+    else if (o[0] === 'line') { x.strokeStyle = '#dde2ec'; x.lineWidth = 2; x.beginPath(); x.moveTo(o[1], o[2]); x.lineTo(o[3], o[4]); x.stroke(); }
+    else { x.font = o[4]; x.fillStyle = o[5]; x.textAlign = o[6] || 'left'; x.fillText(o[1], o[2], o[3]); }
+  });
+  return c;
+}
+function saveImage() {
+  if (!RECEIPT) return;
+  const c = receiptCanvas(RECEIPT), name = 'DOE-Survey-' + RECEIPT.id + '.png';
+  c.toBlob(async blob => {
+    if (!blob) { toast('Could not create the image. Please take a screenshot instead.', 'bad'); return; }
+    try {
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'DOE Survey ' + RECEIPT.id }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Image saved: ' + name, 'ok');
+  }, 'image/png');
+}
+
+/* ---------------- start ---------------- */
+async function start() {
+  countdown(); setInterval(countdown, 60000);
+  showReminder();
+  if (!/^https:\/\//.test(API)) { $('#app').innerHTML = '<div class="note bad"><b>Setup needed:</b> the Web app URL is not set in index.html (API_URL).</div>'; return; }
+  const saved = fixDraft(lsGet(LS_DRAFT));
+  const cached = lsGet(LS_DATA);
+  if (cached && cached.stores) { try { setData(cached); } catch (e) {} }
+  try { const j = await loadData(); setData(j); lsSet(LS_DATA, j); }
+  catch (e) {
+    if (!DATA) { $('#app').innerHTML = '<div class="note bad"><b>Cannot load the survey.</b> Check your internet connection and reload the page.<br><small>' + esc(e.message) + '</small></div>'; return; }
+    toast('Offline — showing the last saved store list.', 'bad');
+  }
+  D = newDraft(saved);
+  if (saved.storeKey && BYKEY[saved.storeKey] && BYKEY[saved.storeKey].status === 'C') {
+    CLAIM_MSG = { type: 'ok', html: '<b>' + esc(saved.storeName) + '</b> is already COMPLETED. Your old draft was cleared.' };
+    persist();
+  } else if (saved.storeKey && hasAnswers(saved)) {
+    RESUME = saved; D.region = saved.region; D.ts = saved.ts;
+  } else if (saved.storeKey) {
+    D = saved; D.storeKey = ''; D.storeName = '';   // nothing answered yet: keep region/TS, choose the store again
+  }
+  const last = lsGet(LS_LAST);
+  setSync(navigator.onLine ? 'local' : 'offline');
+  STEP = 0; render();
+  if (last) {
+    const el = document.createElement('div'); el.className = 'src';
+    el.innerHTML = '<button class="btn light" data-act="last" style="min-height:40px;font-size:14px">View last confirmation (' + esc(last.id) + ')</button>';
+    $('#app').appendChild(el);
+  }
+  // refresh store status every minute while choosing a store
+  setInterval(async () => {
+    if (STEP !== 0 || document.visibilityState !== 'visible') return;
+    if (document.activeElement && document.activeElement.tagName === 'SELECT') return;
+    try { const j = await loadData(); setData(j); lsSet(LS_DATA, j); if (STEP === 0 && !document.querySelector('.modal')) render(); } catch (e) {}
+  }, 60000);
+}
+start();
+</script>
+</body>
+</html>
