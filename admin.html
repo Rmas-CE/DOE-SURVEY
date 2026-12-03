@@ -58,6 +58,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f6f8fe}
 .pct b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
 .st{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:2px 8px;white-space:nowrap}
 .st.C{background:var(--ok-soft);color:var(--ok)}.st.I{background:var(--warn-soft);color:var(--warn)}.st.P{background:#eceff5;color:#4b5263}
+.st.H{background:#e3ecff;color:#2440c4}
+.bus{display:inline-flex;gap:4px}.bus i{font-style:normal;font-size:11px;font-weight:800;border-radius:5px;padding:2px 6px;background:#eceff5;color:#7a8191}
+.bus i.Y{background:var(--ok-soft);color:var(--ok)}.bus i.N{background:#f1ecdf;color:#7a6630}
 .st.R{background:#eceff5;color:#4b5263}.st.V{background:var(--ok-soft);color:var(--ok)}.st.X{background:var(--bad-soft);color:var(--bad)}
 .tag{display:inline-block;background:var(--blue-soft);color:var(--blue);border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;margin:1px 2px 1px 0}
 .tag.man{background:var(--warn-soft);color:var(--warn)}
@@ -100,7 +103,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
 const pctHtml = (a, b) => '<div class="pct"><div class="bar"><i style="width:' + pct(a, b) + '%"></i></div><b>' + pct(a, b) + '%</b></div>';
-const ST = { PENDING: 'P', 'IN PROGRESS': 'I', COMPLETED: 'C' };
+const ST = { PENDING: 'P', 'IN PROGRESS': 'I', COMPLETED: 'C', PARTIAL: 'H' };
+// per-store BU state: 'Y' submitted · 'N' not carried · '-' pending
+const busHtml = s => '<span class="bus">' + BUS.map((b, i) => { const c = (s.bu || '---').charAt(i) || '-'; return '<i class="' + c + '" title="' + b + ': ' + (c === 'Y' ? 'submitted' : c === 'N' ? 'not carried' : 'pending') + '">' + b + (c === 'Y' ? ' ✓' : c === 'N' ? ' n/a' : '') + '</i>'; }).join('') + '</span>';
+const buText = (s, i) => { const c = (s.bu || '---').charAt(i) || '-'; return c === 'Y' ? 'Submitted' : c === 'N' ? 'Not carried' : 'Pending'; };
 
 let TOKEN = sessionStorage.getItem('doe:adm'), WHO = sessionStorage.getItem('doe:admName') || '', A = null, TAB = 'overview';
 const F = { st: 'ALL', region: '', q: '', bu: 'AV', buq: '', uStatus: 'Pending Validation', uBu: '', uq: '', subQ: '', subSt: 'SUBMITTED', mdq: '', mdRegion: '', mdBu: 'AV', mq: '', aq: '' };
@@ -161,8 +167,10 @@ async function load(quiet) {
   } catch (e) { if (TOKEN && !quiet) $('#root').innerHTML = '<div class="loading">Cannot load: ' + esc(e.message) + ' <button class="btn" onclick="load()">Retry</button></div>'; }
 }
 function prep(r) {
-  r.storeList = r.stores.map(s => ({ key: s[0], id: s[1], name: s[2], ts: s[3], region: s[4], ob: s[5], pr: s[6], status: s[7], who: s[8], last: s[9], subId: s[10], doneAt: s[11], freeAt: s[12] }));
+  r.storeList = r.stores.map(s => ({ key: s[0], id: s[1], name: s[2], ts: s[3], region: s[4], ob: s[5], pr: s[6], status: s[7], who: s[8], last: s[9], subId: s[10], doneAt: s[11], freeAt: s[12],
+    bu: s[13] || (s[7] === 'COMPLETED' ? 'YYY' : '---'), subIds: String(s[14] || s[10] || '').split('|').filter(Boolean) }));
   r.byKey = {}; r.storeList.forEach(s => r.byKey[s.key] = s);
+  r.subs.forEach(s => { if (!Array.isArray(s.bus) || !s.bus.length) s.bus = BUS.slice(); if (!Array.isArray(s.nc)) s.nc = []; });
   r.active = r.subs.filter(s => s.status === 'SUBMITTED');
   r.subById = {}; r.subs.forEach(s => r.subById[s.id] = s);
   r.unl = r.unlisted.map(u => ({ id: u[0], subId: u[1], region: u[2], ts: u[3], store: u[4], bu: u[5], name: u[6], code: u[7], date: u[8], status: u[9], by: u[10], at: u[11] }));
@@ -188,7 +196,7 @@ function renderTab() {
 setInterval(() => { if (A && document.visibilityState === 'visible' && !document.querySelector('.modal') && !Object.keys(DIRTY).length) load(true); }, 120000);
 
 /* ---------------- overview ---------------- */
-function counts(list) { const c = { n: list.length, C: 0, I: 0, P: 0 }; list.forEach(s => c[ST[s.status]]++); return c; }
+function counts(list) { const c = { n: list.length, C: 0, I: 0, P: 0, H: 0 }; list.forEach(s => c[ST[s.status] || 'P']++); return c; }
 function vOverview() {
   const c = counts(A.storeList), lines = A.active.flatMap(s => s.items);
   const listed = lines.filter(l => !/^Unlisted/.test(l[4])).length, unl = A.unl.filter(u => !/^Void/.test(u.status));
@@ -197,16 +205,17 @@ function vOverview() {
   const buN = {}; BUS.forEach(b => buN[b] = lines.filter(l => l[0] === b).length);
   let h = '<div class="cards">' +
     kpi('Total Assigned Stores', c.n, 'from ' + A.source.org) + kpi('Completed Stores', c.C, pct(c.C, c.n) + '% of stores', 'ok') +
+    kpi('Partially Done', c.H, 'some BU still pending', 'warn') +
     kpi('Pending Stores', c.P, 'not started', 'bad') + kpi('In-Progress Stores', c.I, 'being answered now', 'warn') +
     kpi('Total Submitted Models', lines.length, listed + ' listed · ' + (lines.length - listed) + ' unlisted') + kpi('Total Unlisted Models', unl.length, unl.filter(u => u.status === 'Pending Validation').length + ' pending validation') + '</div>';
   h += '<div class="bu3">' + BUS.map(b => '<div class="kpi" data-go-bu="' + b + '"><small>' + b + ' models needing updated DOE</small><b>' + buN[b] + '</b><span>' +
     new Set(A.active.filter(s => s.items.some(l => l[0] === b)).map(s => s.id)).size + ' store(s) · tap to view</span></div>').join('') + '</div>';
-  h += '<div class="grid2"><section class="panel"><h2>Region Monitoring</h2><p class="sub">Survey progress per region</p><div class="tw"><table><thead><tr><th>Region</th><th class="n">Assigned</th><th class="n">Completed</th><th class="n">Pending</th><th class="n">In Prog.</th><th>Completion</th></tr></thead><tbody>' +
-    Object.keys(reg).sort().map(r => { const x = counts(reg[r]); return '<tr class="click" data-region="' + esc(r) + '"><td><b>' + esc(r) + '</b></td><td class="n">' + x.n + '</td><td class="n">' + x.C + '</td><td class="n">' + x.P + '</td><td class="n">' + x.I + '</td><td>' + pctHtml(x.C, x.n) + '</td></tr>'; }).join('') +
+  h += '<div class="grid2"><section class="panel"><h2>Region Monitoring</h2><p class="sub">Survey progress per region</p><div class="tw"><table><thead><tr><th>Region</th><th class="n">Assigned</th><th class="n">Completed</th><th class="n">Partial</th><th class="n">Pending</th><th class="n">In Prog.</th><th>Completion</th></tr></thead><tbody>' +
+    Object.keys(reg).sort().map(r => { const x = counts(reg[r]); return '<tr class="click" data-region="' + esc(r) + '"><td><b>' + esc(r) + '</b></td><td class="n">' + x.n + '</td><td class="n">' + x.C + '</td><td class="n">' + x.H + '</td><td class="n">' + x.P + '</td><td class="n">' + x.I + '</td><td>' + pctHtml(x.C, x.n) + '</td></tr>'; }).join('') +
     '</tbody></table></div></section>';
   const tsRows = Object.keys(ts).map(k => ({ region: k.split('\u0001')[0], ts: k.split('\u0001')[1], c: counts(ts[k]) })).sort((a, b) => pct(a.c.C, a.c.n) - pct(b.c.C, b.c.n) || a.ts.localeCompare(b.ts));
   h += '<section class="panel"><h2>TS Monitoring</h2><p class="sub">Lowest completion first · click a row to see the stores</p><div class="tw"><table><thead><tr><th>TS Name</th><th>Region</th><th class="n">Assigned</th><th class="n">Done</th><th class="n">Pending</th><th>Completion</th></tr></thead><tbody>' +
-    tsRows.map(t => '<tr class="click" data-ts="' + esc(t.ts) + '"><td><b>' + esc(t.ts) + '</b></td><td>' + esc(t.region) + '</td><td class="n">' + t.c.n + '</td><td class="n">' + t.c.C + '</td><td class="n">' + (t.c.P + t.c.I) + '</td><td>' + pctHtml(t.c.C, t.c.n) + '</td></tr>').join('') +
+    tsRows.map(t => '<tr class="click" data-ts="' + esc(t.ts) + '"><td><b>' + esc(t.ts) + '</b></td><td>' + esc(t.region) + '</td><td class="n">' + t.c.n + '</td><td class="n">' + t.c.C + '</td><td class="n">' + (t.c.P + t.c.I + t.c.H) + '</td><td>' + pctHtml(t.c.C, t.c.n) + '</td></tr>').join('') +
     '</tbody></table></div></section></div>';
   return h;
 }
@@ -220,14 +229,15 @@ function vStores() {
     (!q || (s.name + ' ' + s.ts + ' ' + s.region + ' ' + s.id + ' ' + s.who).toLowerCase().indexOf(q) >= 0));
   const c = counts(A.storeList);
   return '<section class="panel"><h2>Store Status Monitoring</h2><p class="sub">In-progress stores auto-release after ' + A.settings.lockMinutes + ' minutes without activity.</p><div class="tools">' +
-    [['ALL', 'All (' + c.n + ')'], ['PENDING', 'Pending (' + c.P + ')'], ['IN PROGRESS', 'In Progress (' + c.I + ')'], ['COMPLETED', 'Completed (' + c.C + ')']].map(x => '<button class="chip' + (F.st === x[0] ? ' on' : '') + '" data-st="' + x[0] + '">' + x[1] + '</button>').join('') +
+    [['ALL', 'All (' + c.n + ')'], ['PENDING', 'Pending (' + c.P + ')'], ['PARTIAL', 'Partial (' + c.H + ')'], ['IN PROGRESS', 'In Progress (' + c.I + ')'], ['COMPLETED', 'Completed (' + c.C + ')']].map(x => '<button class="chip' + (F.st === x[0] ? ' on' : '') + '" data-st="' + x[0] + '">' + x[1] + '</button>').join('') +
     '<select data-f="region"><option value="">All regions</option>' + regions.map(r => '<option' + (r === F.region ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>' +
     '<input type="search" data-f="q" data-focus="q" placeholder="Search store, TS, region…" value="' + esc(F.q) + '">' +
     '<button class="btn ghost" data-exp="stores">Export</button></div>' +
-    '<div class="muted" style="margin-bottom:6px">' + list.length + ' store(s)</div><div class="tw"><table><thead><tr><th>Store</th><th>TS</th><th>Region</th><th>Class.</th><th>Status</th><th>Respondent / Activity</th><th></th></tr></thead><tbody>' +
+    '<div class="muted" style="margin-bottom:6px">' + list.length + ' store(s)</div><div class="tw"><table><thead><tr><th>Store</th><th>TS</th><th>Region</th><th>Class.</th><th>Status</th><th>AV / HA / AC</th><th>Respondent / Activity</th><th></th></tr></thead><tbody>' +
     list.slice(0, 1500).map(s => '<tr><td><b>' + esc(s.name) + '</b><div class="muted" style="font-size:12px">' + esc(s.id) + '</div></td><td>' + esc(s.ts) + '</td><td>' + esc(s.region) + '</td><td>' + clsText(s) + '</td>' +
-      '<td><span class="st ' + ST[s.status] + '">' + s.status + '</span></td><td>' + (s.status === 'COMPLETED' ? esc(s.who) + '<div class="muted" style="font-size:12px">' + esc(s.doneAt) + ' · ' + esc(s.subId) + '</div>' : s.status === 'IN PROGRESS' ? esc(s.who || '—') + '<div class="muted" style="font-size:12px">last active ' + esc(s.last) + ' · auto-release ' + esc(s.freeAt.slice(11, 16)) + '</div>' : '') + '</td>' +
-      '<td style="white-space:nowrap">' + (s.status === 'COMPLETED' ? '<button class="btn sm light" data-view="' + esc(s.subId) + '">View</button> <button class="btn sm danger" data-reopen="' + esc(s.subId) + '">Reopen</button>' : s.status === 'IN PROGRESS' ? '<button class="btn sm danger" data-release="' + esc(s.key) + '">Release lock</button>' : '') + '</td></tr>').join('') +
+      '<td><span class="st ' + ST[s.status] + '">' + s.status + '</span></td><td>' + busHtml(s) + '</td><td>' + (s.status === 'IN PROGRESS' ? esc(s.who || '—') + '<div class="muted" style="font-size:12px">last active ' + esc(s.last) + ' · auto-release ' + esc(s.freeAt.slice(11, 16)) + '</div>' : s.who ? esc(s.who) + '<div class="muted" style="font-size:12px">' + esc(s.doneAt || s.last) + '</div>' : '') + '</td>' +
+      '<td style="white-space:nowrap">' + s.subIds.map(id => { const x = A.subById[id], tag = x ? x.bus.join('+') : id; return '<button class="btn sm light" data-view="' + esc(id) + '" title="' + esc(id) + '">View ' + esc(tag) + '</button> '; }).join('') +
+      (s.status === 'IN PROGRESS' ? '<button class="btn sm danger" data-release="' + esc(s.key) + '">Release lock</button>' : '') + '</td></tr>').join('') +
     '</tbody></table></div></section>';
 }
 function clsText(s) { return s.ob === 'Y' ? 'Outbase' + (s.pr === 'Y' ? ' · Promoter' : s.pr === 'N' ? ' · Non-Promoter' : '') : s.ob === 'N' ? 'Regular' + (s.pr === 'Y' ? ' · Promoter' : '') : '<span class="muted">—</span>'; }
@@ -277,21 +287,23 @@ function vSubs() {
   return '<section class="panel"><h2>Submissions</h2><p class="sub">Every submitted survey. Reopen only to correct a wrong submission — it is logged in the Audit Log.</p><div class="tools">' +
     '<select data-f="subSt"><option value="">All</option><option' + (F.subSt === 'SUBMITTED' ? ' selected' : '') + '>SUBMITTED</option><option' + (F.subSt === 'REOPENED' ? ' selected' : '') + '>REOPENED</option></select>' +
     '<input type="search" data-f="subQ" data-focus="subQ" placeholder="Search ref no., store, TS…" value="' + esc(F.subQ) + '">' +
-    '<button class="btn ghost" data-exp="subs">Export</button></div><div class="tw"><table><thead><tr><th>Ref. No.</th><th>Submitted</th><th>Store</th><th>TS / Region</th><th>Classification</th><th>Respondent</th><th class="n">AV</th><th class="n">HA</th><th class="n">AC</th><th class="n">Unl.</th><th>Status</th></tr></thead><tbody>' +
-    list.map(s => { const n = b => s.items.filter(l => l[0] === b && !/^Unlisted/.test(l[4])).length; return '<tr class="click" data-view="' + esc(s.id) + '"><td><b>' + esc(s.id) + '</b></td><td>' + esc(s.at) + '</td><td>' + esc(s.store) + '</td><td>' + esc(s.ts) + '<div class="muted" style="font-size:12px">' + esc(s.region) + '</div></td><td>' + esc(s.cls) + '</td><td>' + esc(s.rtype) + ' – ' + esc(s.rname) + '</td>' + BUS.map(b => '<td class="n">' + (n(b) || '') + '</td>').join('') + '<td class="n">' + (s.items.filter(l => /^Unlisted/.test(l[4])).length || '') + '</td><td><span class="st ' + (s.status === 'SUBMITTED' ? 'C' : 'X') + '">' + s.status + '</span></td></tr>'; }).join('') +
+    '<button class="btn ghost" data-exp="subs">Export</button></div><div class="tw"><table><thead><tr><th>Ref. No.</th><th>Submitted</th><th>Store</th><th>TS / Region</th><th>Classification</th><th>Respondent</th><th>BU</th><th class="n">AV</th><th class="n">HA</th><th class="n">AC</th><th class="n">Unl.</th><th>Status</th></tr></thead><tbody>' +
+    list.map(s => { const n = b => s.items.filter(l => l[0] === b && !/^Unlisted/.test(l[4])).length; return '<tr class="click" data-view="' + esc(s.id) + '"><td><b>' + esc(s.id) + '</b></td><td>' + esc(s.at) + '</td><td>' + esc(s.store) + '</td><td>' + esc(s.ts) + '<div class="muted" style="font-size:12px">' + esc(s.region) + '</div></td><td>' + esc(s.cls) + '</td><td>' + esc(s.rtype) + ' – ' + esc(s.rname) + '</td><td style="white-space:nowrap"><b>' + esc(s.bus.join(', ')) + '</b></td>' +
+      BUS.map(b => '<td class="n">' + (s.bus.indexOf(b) < 0 ? '<span class="muted">—</span>' : s.nc.indexOf(b) >= 0 ? '<span class="muted">n/a</span>' : (n(b) || '')) + '</td>').join('') + '<td class="n">' + (s.items.filter(l => /^Unlisted/.test(l[4])).length || '') + '</td><td><span class="st ' + (s.status === 'SUBMITTED' ? 'C' : 'X') + '">' + s.status + '</span></td></tr>'; }).join('') +
     '</tbody></table></div></section>';
 }
 function viewSub(id) {
   const s = A.subById[id]; if (!s) return toast('Submission not found', 'bad');
-  const grp = b => { const it = s.items.filter(l => l[0] === b); return '<h4 style="margin:12px 0 6px">' + b + ' (' + it.length + ')</h4>' + (it.length ? it.map(l => '<span class="tag' + (/^Unlisted/.test(l[4]) ? ' man' : '') + '" title="' + esc(l[2]) + '">' + esc(l[1]) + (/^Unlisted/.test(l[4]) ? ' · ' + esc(l[2]) : '') + '</span>').join('') : '<span class="muted">None</span>'); };
+  const grp = b => { const it = s.items.filter(l => l[0] === b); if (s.nc.indexOf(b) >= 0) return '<h4 style="margin:12px 0 6px">' + b + ' — not carried in this store</h4>'; return '<h4 style="margin:12px 0 6px">' + b + ' (' + it.length + ')</h4>' + (it.length ? it.map(l => '<span class="tag' + (/^Unlisted/.test(l[4]) ? ' man' : '') + '" title="' + esc(l[2]) + '">' + esc(l[1]) + (/^Unlisted/.test(l[4]) ? ' · ' + esc(l[2]) : '') + '</span>').join('') : '<span class="muted">None</span>'); };
   modal('Submission ' + s.id, '<dl class="kv"><dt>Status</dt><dd>' + esc(s.status) + (s.note ? '<div class="muted" style="font-weight:400">' + esc(s.note) + '</div>' : '') + '</dd><dt>Submitted</dt><dd>' + esc(s.at) + '</dd><dt>Store</dt><dd>' + esc(s.store) + ' <span class="muted">(' + esc(s.storeId) + ')</span></dd><dt>TS</dt><dd>' + esc(s.ts) + '</dd><dt>Region</dt><dd>' + esc(s.region) + '</dd>' +
-    '<dt>Classification</dt><dd>' + esc(s.cls) + (s.softCopy === 'Yes' ? ' · soft copy eligible' : '') + '</dd><dt>Respondent</dt><dd>' + esc(s.rtype) + ' – ' + esc(s.rname) + '</dd></dl>' + BUS.map(grp).join(''),
+    '<dt>Classification</dt><dd>' + esc(s.cls) + (s.softCopy === 'Yes' ? ' · soft copy eligible' : '') + '</dd><dt>Respondent</dt><dd>' + esc(s.rtype) + ' – ' + esc(s.rname) + '</dd>' +
+    '<dt>Business Unit</dt><dd>' + esc(s.bus.join(', ')) + '</dd></dl>' + s.bus.map(grp).join(''),
     s.status === 'SUBMITTED' ? [{ t: 'Reopen…', cls: 'danger', v: 'reopen' }, { t: 'Close', v: null, primary: true }] : [{ t: 'Close', v: null, primary: true }]
   ).then(v => { if (v === 'reopen') reopen(id); });
 }
 async function reopen(id) {
   const s = A.subById[id];
-  const v = await modal('Reopen ' + id + '?', '<p>The store <b>' + esc(s.store) + '</b> goes back to PENDING so it can be answered again. This submission stays in the Sheet marked <b>REOPENED</b> (not deleted), and this action is written to the Audit Log.</p><label>Reason (required)</label><textarea name="reason" rows="3" maxlength="300"></textarea>',
+  const v = await modal('Reopen ' + id + '?', '<p><b>' + esc(s.bus.join(', ')) + '</b> of <b>' + esc(s.store) + '</b> goes back to pending so it can be answered again. Other business units of this store are not touched. This submission stays in the Sheet marked <b>REOPENED</b> (not deleted), and this action is written to the Audit Log.</p><label>Reason (required)</label><textarea name="reason" rows="3" maxlength="300"></textarea>',
     [{ t: 'Cancel', v: null }, { t: 'Reopen submission', cls: 'danger', v: 'vals' }]);
   if (!v) return;
   if (!v.reason.trim()) return toast('A reason is required.', 'bad');
@@ -398,13 +410,13 @@ function vSettings() {
 /* ---------------- export ---------------- */
 function tables() {
   const subs = A.subs.map(s => { const g = (b, man) => s.items.filter(l => l[0] === b && /^Unlisted/.test(l[4]) === man).map(l => man ? l[2] + ' [' + l[1] + ']' : l[1]).join('; ');
-    return [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, s.rtype, s.rname, g('AV', false), g('HA', false), g('AC', false), g('AV', true), g('HA', true), g('AC', true), s.total, s.softCopy, s.status]; });
+    return [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, s.rtype, s.rname, g('AV', false), g('HA', false), g('AC', false), g('AV', true), g('HA', true), g('AC', true), s.total, s.softCopy, s.status, s.bus.join(', '), s.nc.join(', ')]; });
   const lines = A.subs.flatMap(s => s.items.map(l => [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, l[0], l[1], l[2], l[3], l[4], s.status]));
   return {
-    subs: { name: 'Submissions', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Respondent Type', 'Respondent Name', 'AV Models Requiring Updated DOE', 'HA Models Requiring Updated DOE', 'AC Models Requiring Updated DOE', 'Manually Added AV Models', 'Manually Added HA Models', 'Manually Added AC Models', 'Total Models', 'Soft Copy Eligible', 'Submission Status'], rows: subs },
+    subs: { name: 'Submissions', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Respondent Type', 'Respondent Name', 'AV Models Requiring Updated DOE', 'HA Models Requiring Updated DOE', 'AC Models Requiring Updated DOE', 'Manually Added AV Models', 'Manually Added HA Models', 'Manually Added AC Models', 'Total Models', 'Soft Copy Eligible', 'Submission Status', 'Business Units', 'Not Carried'], rows: subs },
     lines: { name: 'Submitted Models', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Business Unit', 'Model Code', 'Model Name / Description', 'Category', 'Source', 'Submission Status'], rows: lines },
     unlisted: { name: 'Unlisted Models', h: ['Unlisted ID', 'Submission ID', 'Region', 'TS', 'Store', 'Business Unit', 'Complete Model Name', 'Model Code', 'Date Submitted', 'Review Status', 'Reviewed By', 'Reviewed At'], rows: A.unl.map(u => [u.id, u.subId, u.region, u.ts, u.store, u.bu, u.name, u.code, u.date, u.status, u.by, u.at]) },
-    stores: { name: 'Store Status', h: ['Store ID', 'Store Name', 'TS Name', 'Region', 'Outbase', 'With Promoter', 'Status', 'Respondent', 'Last Activity', 'Submission ID', 'Completed At'], rows: A.storeList.map(s => [s.id, s.name, s.ts, s.region, s.ob === 'Y' ? 'Yes' : s.ob === 'N' ? 'No' : '', s.pr === 'Y' ? 'Yes' : s.pr === 'N' ? 'No' : '', s.status, s.who, s.last, s.subId, s.doneAt]) }
+    stores: { name: 'Store Status', h: ['Store ID', 'Store Name', 'TS Name', 'Region', 'Outbase', 'With Promoter', 'Status', 'AV', 'HA', 'AC', 'Respondent', 'Last Activity', 'Submission ID(s)', 'Completed At'], rows: A.storeList.map(s => [s.id, s.name, s.ts, s.region, s.ob === 'Y' ? 'Yes' : s.ob === 'N' ? 'No' : '', s.pr === 'Y' ? 'Yes' : s.pr === 'N' ? 'No' : '', s.status, buText(s, 0), buText(s, 1), buText(s, 2), s.who, s.last, s.subIds.join(', '), s.doneAt]) }
   };
 }
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');

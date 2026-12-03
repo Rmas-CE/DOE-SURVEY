@@ -165,6 +165,10 @@ dl.sum dd{margin:0;font-weight:700;word-break:break-word}
 .pill{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:2px 7px;margin-left:4px;vertical-align:middle}
 .pill.c{background:var(--ok-soft);color:var(--ok)}
 .pill.i{background:var(--warn-soft);color:var(--warn)}
+.opt.done{cursor:default;background:#f3f5f8;border-color:var(--line);opacity:.75}
+.opt.done b{color:var(--muted)}
+.opt.done:has(input:checked){background:#f3f5f8;border-color:var(--line)}
+.ncbox{background:#fff;border:1.5px dashed #c9d0dd;border-radius:12px;padding:2px 14px 12px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -196,7 +200,13 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxHGiiQv0haNo36NZ-LsB_Q
 const API = String(window.DOE_API_URL || API_URL).trim();
 const BUS = ['AV', 'HA', 'AC'];
 const BU_NAME = { AV: 'AV – Audio Visual', HA: 'HA – Home Appliances', AC: 'AC – Air Conditioning' };
-const STEP_NAMES = ['Store', 'AV', 'HA', 'AC', 'Review'];
+const DONE = 99;   // STEP value of the confirmation page
+// steps follow the BUs this respondent answers: Store · (AV) · (HA) · (AC) · Review
+const steps = () => ['S'].concat(D.bus).concat(['R']);
+const stepKey = n => n === DONE ? 'D' : steps()[n] || 'S';
+const stepName = k => k === 'S' ? 'Store' : k === 'R' ? 'Review' : k;
+const isNC = bu => D.nc.indexOf(bu) >= 0;
+const answeredBus = d => d.bus.filter(b => d.nc.indexOf(b) < 0);
 const C_REG = 'Regular', C_OP = 'Outbase – With Promoter', C_ON = 'Outbase – Non-Promoter';
 const LS_DRAFT = 'doe:draft:v1', LS_DEV = 'doe:device', LS_DATA = 'doe:data:v1', LS_LAST = 'doe:lastReceipt:v1';
 const DEADLINE = new Date('2026-12-07T23:59:59+08:00');
@@ -213,7 +223,7 @@ if (!DEVICE) { DEVICE = 'D' + uid(); try { localStorage.setItem(LS_DEV, DEVICE);
 
 let DATA = null, STORES = [], BYKEY = {}, MODELS = {}, MBY = {}, LOCKMIN = 30, OPEN = true;
 let D = null;          // current draft
-let STEP = 0;          // 0 store · 1 AV · 2 HA · 3 AC · 4 review · 5 done
+let STEP = 0;          // index into steps(), or DONE
 let CLAIMED = null;    // store key this device holds on the server
 let CLAIM_MSG = null;  // {type, html} message under the store select
 let RESUME = null;     // draft found on open (shows the "Continue Previous Survey" card)
@@ -222,17 +232,35 @@ const UI = { q: { AV: '', HA: '', AC: '' }, only: { AV: false, HA: false, AC: fa
 
 function newDraft(keep) {
   return { v: 1, token: uid(), region: keep ? keep.region : '', ts: keep ? keep.ts : '', storeKey: '', storeName: '', cls: '', rtype: '', rname: '',
-    sel: { AV: [], HA: [], AC: [] }, man: { AV: [], HA: [], AC: [] }, step: 0, confirmNone: false, accurate: false, updatedAt: 0 };
+    bus: [], nc: [], sel: { AV: [], HA: [], AC: [] }, man: { AV: [], HA: [], AC: [] }, step: 0, confirmNone: false, accurate: false, updatedAt: 0 };
 }
 function fixDraft(d) {
   const n = newDraft();
   if (!d || d.v !== 1) return n;
+  BUS.forEach(b => { d.sel = d.sel || {}; d.man = d.man || {}; if (!Array.isArray(d.sel[b])) d.sel[b] = []; if (!Array.isArray(d.man[b])) d.man[b] = []; });
+  // draft from the older form (no BU choice): keep the BUs that already have ticks
+  if (!Array.isArray(d.bus)) d.bus = BUS.filter(b => d.sel[b].length || d.man[b].length);
   Object.keys(n).forEach(k => { if (d[k] === undefined) d[k] = n[k]; });
-  BUS.forEach(b => { if (!Array.isArray(d.sel[b])) d.sel[b] = []; if (!Array.isArray(d.man[b])) d.man[b] = []; });
+  if (!Array.isArray(d.nc)) d.nc = [];
   return d;
 }
 const hasAnswers = d => d && (d.cls || d.rname || BUS.some(b => d.sel[b].length || d.man[b].length));
-const total = d => BUS.reduce((n, b) => n + d.sel[b].length + d.man[b].length, 0);
+const total = d => answeredBus(d).reduce((n, b) => n + d.sel[b].length + d.man[b].length, 0);
+// per-store BU state from the server: 'Y' submitted · 'N' not carried · '-' pending
+const buState = (st, b) => ((st && st.bu) || '---').charAt(BUS.indexOf(b)) || '-';
+const pendingOf = st => BUS.filter(b => buState(st, b) === '-');
+function setBuState(st, r) {
+  if (!st || !r || typeof r.bu !== 'string') return;
+  st.bu = r.bu; if (r.done) st.done = r.done;
+  if (!pendingOf(st).length) st.status = 'C'; else if (pendingOf(st).length < 3 && st.status !== 'I') st.status = 'H';
+}
+// drop BUs that someone else already submitted
+function dropDoneBus() {
+  const st = BYKEY[D.storeKey]; if (!st) return [];
+  const gone = D.bus.filter(b => buState(st, b) !== '-');
+  if (gone.length) { D.bus = D.bus.filter(b => gone.indexOf(b) < 0); D.nc = D.nc.filter(b => D.bus.indexOf(b) >= 0); }
+  return gone;
+}
 
 /* ---------------- server ---------------- */
 async function apiPost(body, ms) {
@@ -250,7 +278,9 @@ async function loadData() {
 }
 function setData(j) {
   DATA = j; LOCKMIN = j.lockMinutes || 30; OPEN = j.open !== false;
-  STORES = j.stores.map(r => ({ key: r[0], id: r[1], name: r[2], ts: r[3], region: r[4], ob: r[5], pr: r[6], status: r[7], who: r[8], at: r[9] }));
+  const oldDone = {}; STORES.forEach(s => { if (s.done) oldDone[s.key] = s.done; });
+  STORES = j.stores.map(r => ({ key: r[0], id: r[1], name: r[2], ts: r[3], region: r[4], ob: r[5], pr: r[6], status: r[7], who: r[8], at: r[9],
+    bu: r[10] || (r[7] === 'C' ? 'YYY' : '---'), pcls: r[11] || '', done: oldDone[r[0]] }));
   BYKEY = {}; STORES.forEach(s => { BYKEY[s.key] = s; });
   BUS.forEach(b => {
     MBY[b] = {};
@@ -260,7 +290,6 @@ function setData(j) {
       MBY[b][m.code] = m; return m;
     });
   });
-  if (CLAIMED && BYKEY[CLAIMED] && BYKEY[CLAIMED].status !== 'C') { BYKEY[CLAIMED].status = 'M'; }
   const s = j.source || {};
   $('#src').textContent = 'Stores: ' + (s.org || '—') + (s.orgStale ? ' (offline copy)' : '') + ' · Models: ' + (s.models || '—') + (s.modelsStale ? ' (offline copy)' : '');
 }
@@ -290,12 +319,18 @@ function touch() {
 }
 async function syncNow() {
   clearTimeout(syncT);
-  if (!CLAIMED || CLAIMED !== D.storeKey || STEP === 5) return;
+  if (!CLAIMED || CLAIMED !== D.storeKey || STEP === DONE) return;
   if (syncing) { again = true; return; }
   syncing = true; setSync('saving');
   try {
     const r = await apiPost({ action: 'saveDraft', deviceId: DEVICE, storeKey: D.storeKey, name: lockName(), draft: D }, 25000);
-    if (r.ok) setSync('saved', r.savedAt);
+    if (r.ok) {
+      setSync('saved', r.savedAt);
+      const st = BYKEY[D.storeKey]; setBuState(st, r);
+      const clash = D.bus.filter(b => buState(st, b) !== '-');
+      const w = D.storeKey + clash.join();
+      if (clash.length && w !== syncNow.warned) { syncNow.warned = w; toast(clash.join(', ') + ' was just submitted by someone else for this store.', 'bad'); }
+    }
     else if (r.code === 'LOCKED') lostStore(r, 'locked');
     else if (r.code === 'COMPLETED') lostStore(r, 'completed');
     else setSync('error', r.error);
@@ -304,7 +339,7 @@ async function syncNow() {
   if (again) { again = false; syncNow(); }
 }
 function flushOnExit() {
-  if (!CLAIMED || CLAIMED !== D.storeKey || STEP === 5) return;
+  if (!CLAIMED || CLAIMED !== D.storeKey || STEP === DONE) return;
   try {
     fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'saveDraft', deviceId: DEVICE, storeKey: D.storeKey, name: lockName(), draft: D }) });
@@ -314,7 +349,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', () => { persist(); });
 window.addEventListener('online', () => { if (CLAIMED) syncNow(); });
 // keep the store reserved while the survey is open on screen
-setInterval(() => { if (CLAIMED && document.visibilityState === 'visible' && STEP < 5) syncNow(); }, 60000 * Math.max(1, Math.min(4, Math.floor(LOCKMIN / 3))));
+setInterval(() => { if (CLAIMED && document.visibilityState === 'visible' && STEP !== DONE) syncNow(); }, 60000 * Math.max(1, Math.min(4, Math.floor(LOCKMIN / 3))));
 
 function lostStore(r, why) {
   const name = D.storeName || (BYKEY[D.storeKey] || {}).name || 'this store';
@@ -383,47 +418,57 @@ function showReminder() {
 
 /* ---------------- step bar + nav ---------------- */
 function step0Valid() {
-  return !!(D.storeKey && CLAIMED === D.storeKey && D.cls && D.rtype && D.rname.trim());
+  return !!(D.storeKey && CLAIMED === D.storeKey && D.cls && D.rtype && D.rname.trim() && D.bus.length);
+}
+function buBadge(bu) {
+  if (isNC(bu)) return ' (n/a)';
+  const n = D.sel[bu].length + D.man[bu].length; return n ? ' (' + n + ')' : '';
 }
 function renderSteps() {
-  const ok0 = step0Valid();
-  $('#steps').innerHTML = STEP === 5 ? '' : STEP_NAMES.map((n, i) =>
-    '<li class="' + (i < STEP ? 'done' : '') + (i === STEP ? ' on' : '') + '"><button data-go="' + i + '"' + (i > 0 && !ok0 ? ' disabled' : '') + ' aria-label="Step ' + (i + 1) + ': ' + n + '">' +
-    '<div class="bar"></div><div class="lb">' + (i + 1) + '. ' + n + (i >= 1 && i <= 3 && (D.sel[BUS[i - 1]].length + D.man[BUS[i - 1]].length) ? ' (' + (D.sel[BUS[i - 1]].length + D.man[BUS[i - 1]].length) + ')' : '') + '</div></button></li>').join('');
+  const ok0 = step0Valid(), ks = steps();
+  $('#steps').innerHTML = STEP === DONE ? '' : ks.map((k, i) =>
+    '<li class="' + (i < STEP ? 'done' : '') + (i === STEP ? ' on' : '') + '"><button data-go="' + i + '"' + (i > 0 && !ok0 ? ' disabled' : '') + ' aria-label="Step ' + (i + 1) + ': ' + stepName(k) + '">' +
+    '<div class="bar"></div><div class="lb">' + (i + 1) + '. ' + stepName(k) + (k.length === 2 ? buBadge(k) : '') + '</div></button></li>').join('');
 }
 $('#steps').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b && !b.disabled) go(+b.dataset.go); });
 function renderNav() {
-  const nb = $('#navbar'), back = $('#back'), next = $('#next');
-  nb.hidden = STEP === 5 || !DATA;
+  const nb = $('#navbar'), back = $('#back'), next = $('#next'), ks = steps(), k = stepKey(STEP);
+  nb.hidden = STEP === DONE || !DATA;
   back.hidden = STEP === 0;
-  if (STEP === 4) { next.textContent = 'Submit Survey'; next.disabled = !reviewReady() || !OPEN; }
-  else { next.textContent = STEP === 3 ? 'Review' : 'Next: ' + STEP_NAMES[STEP + 1]; next.disabled = STEP === 0 && !step0Valid(); }
+  if (k === 'R') { next.textContent = 'Submit Survey'; next.disabled = !reviewReady() || !OPEN; }
+  else { next.textContent = ks[STEP + 1] === 'R' ? 'Review' : 'Next: ' + stepName(ks[STEP + 1]); next.disabled = STEP === 0 && !step0Valid(); }
   renderSteps();
 }
 $('#back').onclick = () => go(Math.max(0, STEP - 1));
 $('#next').onclick = () => {
-  if (STEP === 0 && !step0Valid()) { toast(D.storeKey ? 'Please complete the classification and respondent name.' : 'Please select your store.', 'bad'); return; }
-  if (STEP === 4) return submit();
+  if (STEP === 0 && !step0Valid()) {
+    toast(!D.storeKey ? 'Please select your store.' : !(D.cls && D.rtype && D.rname.trim()) ? 'Please complete the classification and respondent name.' : 'Please choose the business unit (AV, HA or AC) you are answering.', 'bad');
+    return;
+  }
+  if (stepKey(STEP) === 'R') return submit();
   go(STEP + 1);
 };
 function go(n) {
   if (n > 0 && !step0Valid()) n = 0;
+  if (n !== DONE) n = Math.max(0, Math.min(n, steps().length - 1));
   STEP = n; D.step = n; persist();
   render(); window.scrollTo(0, 0);
 }
 function render() {
-  const app = $('#app');
+  const app = $('#app'), k = stepKey(STEP);
   document.body.classList.toggle('compact', STEP > 0);
-  if (STEP === 0) app.innerHTML = viewStore();
-  else if (STEP <= 3) { app.innerHTML = viewBU(BUS[STEP - 1]); filterList(BUS[STEP - 1]); }
-  else if (STEP === 4) app.innerHTML = viewReview();
-  else app.innerHTML = viewDone();
+  if (k === 'S') app.innerHTML = viewStore();
+  else if (k === 'R') app.innerHTML = viewReview();
+  else if (k === 'D') app.innerHTML = viewDone();
+  else { app.innerHTML = viewBU(k); filterList(k); }
   renderNav();
 }
 
 /* ---------------- step 1: store ---------------- */
 function storeLabel(s) {
   if (s.status === 'C') return s.name + '  — ✓ COMPLETED';
+  const done = BUS.filter(b => buState(s, b) !== '-');
+  if (done.length) return s.name + '  — ✓ ' + done.join(', ') + ' done · pending ' + pendingOf(s).join(', ');
   return s.name;
 }
 function viewStore() {
@@ -450,15 +495,33 @@ function viewStore() {
     Object.keys(tsList).sort().map(t => '<option value="' + esc(t) + '"' + (t === D.ts ? ' selected' : '') + '>' + esc(t) + ' (' + tsList[t].c + '/' + tsList[t].n + ' done)</option>').join('') + '</select>' +
     '<label class="f" for="store">Store</label><select id="store"' + (D.ts ? '' : ' disabled') + '><option value="">' + (D.ts ? '— Select store (' + stores.length + ') —' : 'Select a TS first') + '</option>' +
     stores.map(s => '<option value="' + esc(s.key) + '"' + (s.key === D.storeKey ? ' selected' : '') + (s.status === 'C' ? ' disabled' : '') + '>' + esc(storeLabel(s)) + '</option>').join('') + '</select>' +
-    (D.ts ? '<div class="hint">Greyed-out stores are already COMPLETED.</div>' : '') +
+    (D.ts ? '<div class="hint">Greyed-out stores are already COMPLETED (AV, HA and AC). A store showing “pending” still needs the other business unit.</div>' : '') +
     (CLAIM_MSG ? '<div class="note ' + CLAIM_MSG.type + '">' + CLAIM_MSG.html + '</div>' : '') +
     '</section>';
-  if (st && CLAIMED === st.key) h += viewClassify(st);
+  if (st && CLAIMED === st.key) h += viewClassify(st) + viewBuPick(st);
   return h;
+}
+function viewBuPick(st) {
+  const pend = pendingOf(st), done = BUS.filter(b => buState(st, b) !== '-');
+  let h = '<section class="card"><h2>Business Unit</h2><p class="sub">Which product group are you answering? If AV, HA and AC have different promoters, each promoter answers only their own BU. ' +
+    'The store becomes <b>COMPLETED</b> once AV, HA and AC are all done.</p><div class="opts">';
+  h += BUS.map(b => {
+    const s = buState(st, b), info = (st.done || {})[b];
+    if (s !== '-') return '<label class="opt done"><input type="checkbox" checked disabled><div><b>' + esc(BU_NAME[b]) + '</b><span>' +
+      (s === 'N' ? '✓ Marked “not carried in this store”' : '✓ Already submitted') + (info ? ' by ' + esc(info.by) + ' · Ref. ' + esc(info.id) : '') + '</span></div></label>';
+    return '<label class="opt"><input type="checkbox" name="bu" value="' + b + '"' + (D.bus.indexOf(b) >= 0 ? ' checked' : '') + '><div><b>' + esc(BU_NAME[b]) + '</b><span>Not yet answered</span></div></label>';
+  }).join('') + '</div>';
+  if (pend.length > 1 && D.bus.length < pend.length) h += '<button class="btn light block" style="margin-top:10px" data-act="allbu">Select all remaining (' + pend.join(', ') + ')</button>';
+  if (done.length) h += '<div class="hint">' + done.join(', ') + ' already done for this store — you only need to answer ' + pend.join(', ') + '.</div>';
+  return h + '</section>';
+}
+function clsChoices(st) {
+  const known = st.ob === 'Y' ? 'O' : st.ob === 'N' ? 'R' : '';
+  return known === 'O' ? [C_OP, C_ON] : known === 'R' ? [C_REG] : [C_REG, C_OP, C_ON];
 }
 function viewClassify(st) {
   const known = st.ob === 'Y' ? 'O' : st.ob === 'N' ? 'R' : '';
-  const choices = known === 'O' ? [C_OP, C_ON] : known === 'R' ? [C_REG] : [C_REG, C_OP, C_ON];
+  const choices = clsChoices(st);
   const desc = {
     [C_REG]: 'Regular / non-outbase store. TS or the store promoter may answer.',
     [C_OP]: 'The assigned promoter answers. Eligible for a soft copy of the DOE label for temporary printing.',
@@ -489,6 +552,8 @@ function setClass(c) {
 }
 function presetClass(st) {
   if (D.cls) return;
+  // same classification as the BU already submitted for this store
+  if (st.pcls && clsChoices(st).indexOf(st.pcls) >= 0) { setClass(st.pcls); return; }
   if (st.ob === 'Y') { if (st.pr === 'Y') setClass(C_OP); else if (st.pr === 'N') setClass(C_ON); }
   else if (st.ob === 'N') setClass(C_REG);
 }
@@ -499,6 +564,25 @@ $('#app').addEventListener('change', async e => {
   else if (t.id === 'store') { await changeStore(t.value); }
   else if (t.name === 'cls') { setClass(t.value); touch(); render(); focusName(); }
   else if (t.name === 'rtype') { D.rtype = t.value; if (t.value === 'TS' && !D.rname) D.rname = D.ts; if (t.value === 'Promoter' && D.rname === D.ts) D.rname = ''; touch(); render(); focusName(); }
+  else if (t.name === 'bu') {
+    const on = BUS.filter(b => b === t.value ? t.checked : D.bus.indexOf(b) >= 0);
+    if (!t.checked && (D.sel[t.value].length || D.man[t.value].length)) {
+      const ok = await confirmBox('Remove ' + t.value + '?', '<p>You already ticked ' + (D.sel[t.value].length + D.man[t.value].length) + ' ' + t.value + ' model(s). They will not be submitted.</p>', 'Remove ' + t.value);
+      if (!ok) { t.checked = true; return; }
+      D.sel[t.value] = []; D.man[t.value] = [];
+    }
+    D.bus = on; D.nc = D.nc.filter(b => on.indexOf(b) >= 0); touch(); render();
+  }
+  else if (t.dataset.nc) {
+    const bu = t.dataset.nc;
+    if (t.checked && (D.sel[bu].length || D.man[bu].length)) {
+      const ok = await confirmBox('No ' + bu + ' in this store?', '<p>Your ' + (D.sel[bu].length + D.man[bu].length) + ' ticked ' + bu + ' model(s) will be cleared.</p>', 'Yes, clear them');
+      if (!ok) { t.checked = false; return; }
+      D.sel[bu] = []; D.man[bu] = [];
+    }
+    D.nc = D.nc.filter(b => b !== bu); if (t.checked) D.nc.push(bu);
+    touch(); render();
+  }
   else if (t.dataset.code) { toggleModel(t.dataset.bu, t.dataset.code, t.checked); }
   else if (t.id === 'confirmNone') { D.confirmNone = t.checked; touch(); renderNav(); }
   else if (t.id === 'accurate') { D.accurate = t.checked; touch(); renderNav(); }
@@ -519,7 +603,6 @@ async function changeStore(key, apply) {
     }
     const old = prev; CLAIMED = null;
     apiPost({ action: 'release', deviceId: DEVICE, storeKey: old }, 15000).catch(() => {});
-    if (BYKEY[old] && BYKEY[old].status === 'M') BYKEY[old].status = 'P';
     const keep = { region: D.region, ts: D.ts };
     D = newDraft(keep);
   }
@@ -550,11 +633,16 @@ async function claim(key, resuming) {
     render(); return false;
   }
   if (r.ok) {
-    CLAIMED = key; if (st) st.status = 'M';
+    CLAIMED = key;
     if (r.lockMinutes) LOCKMIN = r.lockMinutes;
+    if (st) { setBuState(st, r); if (r.cls) st.pcls = r.cls; }
     if (r.draft && r.draft.storeKey === key && (r.draft.updatedAt || 0) > (D.updatedAt || 0)) {
       D = fixDraft(r.draft); toast('Restored your saved answers from the server.', 'ok');
     }
+    const gone = dropDoneBus();
+    if (gone.length) toast(gone.join(', ') + ' was already submitted for this store by someone else — removed from your survey.', 'bad');
+    // only one BU left → choose it for them
+    if (st && !D.bus.length && pendingOf(st).length === 1) D.bus = pendingOf(st);
     if (st) presetClass(st);
     CLAIM_MSG = null;
     const back = D.step || 0;
@@ -566,8 +654,8 @@ async function claim(key, resuming) {
   if (resuming && r.code !== 'COMPLETED' && r.code !== 'NOSTORE') RESUME = D;   // keep the answers for a later try
   D = newDraft(D);
   if (r.code === 'COMPLETED') {
-    if (st) st.status = 'C';
-    CLAIM_MSG = { type: 'bad', html: '<b>' + esc(st ? st.name : 'This store') + ' is already COMPLETED.</b>' + (r.subId ? ' Ref. ' + esc(r.subId) + '.' : '') + ' It cannot be answered again. Contact RMAS if a correction is needed.' };
+    if (st) { st.status = 'C'; setBuState(st, r); }
+    CLAIM_MSG = { type: 'bad', html: '<b>' + esc(st ? st.name : 'This store') + ' is already COMPLETED</b> (AV, HA and AC).' + (r.subId ? ' Ref. ' + esc(r.subId) + '.' : '') + ' It cannot be answered again. Contact RMAS if a correction is needed.' };
   } else if (r.code === 'LOCKED') {
     if (st) { st.status = 'I'; st.who = r.by; }
     CLAIM_MSG = { type: 'warn', html: '<b>⚠ This store is currently being answered by ' + esc(r.by) + '.</b><br>Started ' + esc(r.since || '') + '. If they stop, it will be released automatically after ' + esc(r.freeAt || (LOCKMIN + ' minutes of no activity')) + '. You can also ask the RMAS Team to release it.' };
@@ -589,6 +677,7 @@ $('#app').addEventListener('click', async e => {
     if (RESUME.storeKey) apiPost({ action: 'release', deviceId: DEVICE, storeKey: RESUME.storeKey }, 15000).catch(() => {});
     D = newDraft(RESUME); RESUME = null; touch(); render();
   } else if (a === 'retry') { if (D.storeKey || BYKEY[$('#store') && $('#store').value]) claim(D.storeKey || $('#store').value); }
+  else if (a === 'allbu') { const st = BYKEY[D.storeKey]; if (st) { D.bus = pendingOf(st); touch(); render(); } }
   else if (a === 'only') { const bu = b.dataset.bu; UI.only[bu] = !UI.only[bu]; b.setAttribute('aria-pressed', UI.only[bu]); filterList(bu); }
   else if (a === 'clear') { const bu = b.dataset.bu; UI.q[bu] = ''; const i = $('#q-' + bu); i.value = ''; i.focus(); filterList(bu); }
   else if (a === 'addman') addManual(b.dataset.bu);
@@ -596,19 +685,22 @@ $('#app').addEventListener('click', async e => {
   else if (a === 'edit') go(+b.dataset.step);
   else if (a === 'again') { RECEIPT = null; go(0); }
   else if (a === 'saveimg') saveImage();
-  else if (a === 'last') { RECEIPT = lsGet(LS_LAST); if (RECEIPT) { STEP = 5; render(); } }
+  else if (a === 'last') { RECEIPT = lsGet(LS_LAST); if (RECEIPT) { STEP = DONE; render(); } }
 });
 
 /* ---------------- steps 2–4: models ---------------- */
 function viewBU(bu) {
   const list = MODELS[bu];
+  const ncBox = '<div class="ncbox"><label class="check"><input type="checkbox" data-nc="' + bu + '"' + (isNC(bu) ? ' checked' : '') + '><span>This store has <b>no ' + bu + ' Samsung model on display</b> (does not carry ' + bu + ').</span></label></div>';
+  if (isNC(bu)) return '<div class="bu-head"><div class="bu-title"><h2>' + BU_NAME[bu] + '</h2></div></div>' + ncBox +
+    '<div class="note info">' + bu + ' will be recorded as <b>not carried</b> in this store. Untick the box above if the store does display ' + bu + ' models.</div>';
   return '<div class="bu-head"><div class="bu-title"><h2>' + BU_NAME[bu] + '</h2><span class="count" id="cnt-' + bu + '"></span></div>' +
     '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
     '<input type="search" id="q-' + bu + '" data-search="' + bu + '" placeholder="Search model name or code" value="' + esc(UI.q[bu]) + '" autocomplete="off" autocapitalize="characters" enterkeyhint="search">' +
     '<button class="clr" data-act="clear" data-bu="' + bu + '" aria-label="Clear search">×</button></div>' +
     '<div class="filt"><button class="chip" data-act="only" data-bu="' + bu + '" aria-pressed="' + UI.only[bu] + '">Show ticked only</button><span class="shown" id="shown-' + bu + '"></span></div></div>' +
-    '<div class="note info" style="margin-top:4px">Tick only displayed models with an <b>OLD</b> or <b>missing</b> DOE Energy Label. Do not tick models that already have the <b>NEW</b> label.</div>' +
-    guideHtml(bu === 'AV' && !D.sel.AV.length && !D.man.AV.length) +
+    ncBox + '<div class="note info" style="margin-top:4px">Tick only displayed models with an <b>OLD</b> or <b>missing</b> DOE Energy Label. Do not tick models that already have the <b>NEW</b> label.</div>' +
+    guideHtml(bu === D.bus[0] && !D.sel[bu].length && !D.man[bu].length) +
     '<div class="mlist" id="list-' + bu + '">' + list.map(m =>
       '<label class="m" data-k="' + esc(m.code) + '"><input type="checkbox" data-bu="' + bu + '" data-code="' + esc(m.code) + '"' + (D.sel[bu].indexOf(m.code) >= 0 ? ' checked' : '') + '>' +
       '<div><div class="c">' + esc(m.code) + '</div>' + (m.desc || m.cat ? '<div class="d">' + esc([m.desc, m.cat].filter(Boolean).join(' · ')) + '</div>' : '') + '</div></label>').join('') +
@@ -660,24 +752,25 @@ function addManual(bu) {
 }
 
 /* ---------------- step 5: review ---------------- */
-function reviewReady() { return step0Valid() && D.accurate && (total(D) > 0 || D.confirmNone); }
+function reviewReady() { return step0Valid() && D.accurate && (total(D) > 0 || D.confirmNone || !answeredBus(D).length); }
 function viewReview() {
-  const st = BYKEY[D.storeKey] || {}, n = total(D);
+  const st = BYKEY[D.storeKey] || {}, n = total(D), ks = steps(), ans = answeredBus(D);
   let h = '<section class="card"><h2>Review Summary</h2><p class="sub">Check your answers. Tap <b>Edit</b> to change a section.</p>' +
     '<dl class="sum"><dt>Region</dt><dd>' + esc(D.region) + '</dd><dt>TS Name</dt><dd>' + esc(D.ts) + '</dd><dt>Store Name</dt><dd>' + esc(st.name || D.storeName) + '</dd>' +
-    '<dt>Classification</dt><dd>' + esc(D.cls) + '</dd><dt>Respondent</dt><dd>' + esc(D.rtype) + ' – ' + esc(D.rname) + '</dd></dl>' +
-    '<button class="btn ghost block" style="margin-top:12px" data-act="edit" data-step="0">Edit store details</button>';
-  BUS.forEach((bu, i) => {
+    '<dt>Classification</dt><dd>' + esc(D.cls) + '</dd><dt>Respondent</dt><dd>' + esc(D.rtype) + ' – ' + esc(D.rname) + '</dd>' +
+    '<dt>Business Unit</dt><dd>' + esc(D.bus.join(', ')) + '</dd></dl>' +
+    '<button class="btn ghost block" style="margin-top:12px" data-act="edit" data-step="0">Edit store details / BU</button>';
+  D.bus.forEach(bu => {
     const sel = D.sel[bu];
-    h += '<div class="rv-bu"><h3><span>Selected ' + bu + ' Models (' + sel.length + ')</span><button class="edit" data-act="edit" data-step="' + (i + 1) + '">Edit</button></h3>' +
-      (sel.length ? '<div class="tags">' + sel.map(c => '<span class="tag">' + esc(c) + '</span>').join('') + '</div>' : '<div class="none">None selected</div>') + '</div>';
+    h += '<div class="rv-bu"><h3><span>' + (isNC(bu) ? bu + ' — not carried in this store' : 'Selected ' + bu + ' Models (' + sel.length + ')') + '</span><button class="edit" data-act="edit" data-step="' + ks.indexOf(bu) + '">Edit</button></h3>' +
+      (isNC(bu) ? '<div class="none">No ' + bu + ' model on display.</div>' : sel.length ? '<div class="tags">' + sel.map(c => '<span class="tag">' + esc(c) + '</span>').join('') + '</div>' : '<div class="none">None selected</div>') + '</div>';
   });
-  const man = BUS.flatMap(bu => D.man[bu].map(m => ({ bu: bu, m: m })));
-  h += '<div class="rv-bu"><h3><span>Manually Added Models (' + man.length + ')</span></h3>' +
-    (man.length ? man.map(x => '<div class="mitem"><div><b>' + esc(x.m.name) + '</b><span>' + x.bu + ' · ' + esc(x.m.code) + '</span></div><button class="edit" style="color:var(--blue)" data-act="edit" data-step="' + (BUS.indexOf(x.bu) + 1) + '">Edit</button></div>').join('') : '<div class="none">None</div>') + '</div></section>';
-  h += '<section class="card">';
-  if (!n) h += '<div class="note warn">No model is ticked. If every displayed Samsung model already has an updated DOE Energy Label, confirm below.</div>' +
-    '<label class="check"><input type="checkbox" id="confirmNone"' + (D.confirmNone ? ' checked' : '') + '><span>I confirm that <b>no displayed Samsung model</b> in this store needs an updated DOE Energy Label.</span></label>';
+  const man = ans.flatMap(bu => D.man[bu].map(m => ({ bu: bu, m: m })));
+  if (ans.length) h += '<div class="rv-bu"><h3><span>Manually Added Models (' + man.length + ')</span></h3>' +
+    (man.length ? man.map(x => '<div class="mitem"><div><b>' + esc(x.m.name) + '</b><span>' + x.bu + ' · ' + esc(x.m.code) + '</span></div><button class="edit" style="color:var(--blue)" data-act="edit" data-step="' + ks.indexOf(x.bu) + '">Edit</button></div>').join('') : '<div class="none">None</div>') + '</div>';
+  h += '</section><section class="card">';
+  if (!n && ans.length) h += '<div class="note warn">No model is ticked. If every displayed Samsung ' + esc(ans.join(' / ')) + ' model already has an updated DOE Energy Label, confirm below.</div>' +
+    '<label class="check"><input type="checkbox" id="confirmNone"' + (D.confirmNone ? ' checked' : '') + '><span>I confirm that <b>no displayed Samsung ' + esc(ans.join(' / ')) + ' model</b> in this store needs an updated DOE Energy Label.</span></label>';
   h += '<label class="check"><input type="checkbox" id="accurate"' + (D.accurate ? ' checked' : '') + '><span>I confirm that the information above is <b>accurate and complete</b>.</span></label>' +
     (OPEN ? '' : '<div class="note bad">The survey is closed. Submissions are no longer accepted.</div>') + '</section>';
   return h;
@@ -686,15 +779,18 @@ function viewReview() {
 let SUBMITTING = false;
 async function submit() {
   if (SUBMITTING || !reviewReady()) return;
-  const st = BYKEY[D.storeKey] || {};
-  const ok = await confirmBox('Submit survey?', '<p>Store: <b>' + esc(st.name || D.storeName) + '</b><br>Models needing updated DOE label: <b>' + total(D) + '</b></p><p>After submitting, this store will be marked <b>COMPLETED</b> and cannot be answered again.</p>', 'Yes, submit', 'Not yet');
+  const st = BYKEY[D.storeKey] || {}, left = pendingOf(st).filter(b => D.bus.indexOf(b) < 0);
+  const ok = await confirmBox('Submit survey?', '<p>Store: <b>' + esc(st.name || D.storeName) + '</b><br>Business unit: <b>' + esc(D.bus.join(', ')) + '</b><br>Models needing updated DOE label: <b>' + total(D) + '</b></p>' +
+    '<p>After submitting, <b>' + esc(D.bus.join(', ')) + '</b> cannot be answered again for this store.' +
+    (left.length ? ' The store stays open for <b>' + esc(left.join(', ')) + '</b>.' : ' The store will be marked <b>COMPLETED</b>.') + '</p>', 'Yes, submit', 'Not yet');
   if (!ok) return;
   SUBMITTING = true;
   const next = $('#next'); next.disabled = true; next.textContent = 'Submitting… please wait';
   let r;
+  const pick = o => { const x = {}; answeredBus(D).forEach(b => { x[b] = o[b]; }); return x; };
   try {
     r = await apiPost({ action: 'submit', deviceId: DEVICE, token: D.token, storeKey: D.storeKey, classification: D.cls, respondentType: D.rtype,
-      respondentName: D.rname.trim(), models: D.sel, manual: D.man, confirmNone: D.confirmNone }, 90000);
+      respondentName: D.rname.trim(), bus: D.bus, notCarried: D.nc, models: pick(D.sel), manual: pick(D.man), confirmNone: D.confirmNone }, 90000);
   } catch (e) {
     SUBMITTING = false; renderNav();
     modal('Not submitted', '<p><b>No connection or the server took too long.</b> Your answers are saved on this phone.</p><p>Check your signal and tap <b>Submit Survey</b> again. You will not create a double entry.</p>');
@@ -703,13 +799,22 @@ async function submit() {
   SUBMITTING = false;
   if (r.ok && r.receipt) {
     RECEIPT = r.receipt; lsSet(LS_LAST, RECEIPT);
-    if (BYKEY[D.storeKey]) BYKEY[D.storeKey].status = 'C';
+    const s0 = BYKEY[D.storeKey];
+    if (s0) {
+      s0.bu = BUS.map(b => (RECEIPT.bus || []).indexOf(b) >= 0 ? ((RECEIPT.notCarried || []).indexOf(b) >= 0 ? 'N' : 'Y') : buState(s0, b)).join('');
+      s0.status = RECEIPT.storeComplete ? 'C' : 'H'; s0.pcls = D.cls;
+    }
     CLAIMED = null; D = newDraft(D); persist(); CLAIM_MSG = null;
-    STEP = 5; render(); window.scrollTo(0, 0); setSync('saved');
+    STEP = DONE; render(); window.scrollTo(0, 0); setSync('saved');
     loadData().then(setData).catch(() => {});
     return;
   }
   renderNav();
+  if (r.code === 'BUDONE') {
+    const st2 = BYKEY[D.storeKey]; setBuState(st2, r); dropDoneBus(); touch();
+    modal('Already submitted', '<p>' + esc(r.error) + '</p><p>' + (D.bus.length ? 'Your other answers are kept. Please review and submit again.' : 'Your answers for it were not submitted. If you also handle another business unit of this store, choose it below.') + '</p>');
+    return go(0);
+  }
   if (r.code === 'COMPLETED' || r.code === 'LOCKED') return lostStore(r, r.code === 'COMPLETED' ? 'completed' : 'locked');
   modal('Not submitted', '<p>' + esc(r.error || 'The server did not accept the submission.') + '</p><p>Your answers are saved. Please try again.</p>');
 }
@@ -717,18 +822,31 @@ async function submit() {
 /* ---------------- confirmation ---------------- */
 function viewDone() {
   const r = RECEIPT; if (!r) return '';
-  const man = BUS.flatMap(bu => (r.manual[bu] || []).map(m => ({ bu: bu, m: m })));
-  return '<div class="receipt" id="receipt"><div class="hd"><div class="tick">✓</div><b>SUCCESSFULLY SUBMITTED</b><span>DOE Energy Label Compliance Survey</span></div>' +
+  const bus = rBus(r), nc = r.notCarried || [];
+  const man = bus.flatMap(bu => (r.manual[bu] || []).map(m => ({ bu: bu, m: m })));
+  return '<div class="receipt" id="receipt"><div class="hd"><div class="tick">✓</div><b>SUCCESSFULLY SUBMITTED</b><span>DOE Energy Label Compliance Survey · ' + esc(bus.join(', ')) + '</span></div>' +
     '<div class="ref"><small>Submission Reference No.</small><b>' + esc(r.id) + '</b></div><div class="bd">' +
     '<dl class="sum"><dt>Store</dt><dd>' + esc(r.store) + '</dd><dt>TS Name</dt><dd>' + esc(r.ts) + '</dd><dt>Region</dt><dd>' + esc(r.region) + '</dd>' +
-    '<dt>Submitted</dt><dd>' + esc(r.at) + '</dd><dt>Classification</dt><dd>' + esc(r.classification) + '</dd><dt>Respondent</dt><dd>' + esc(r.respondentType) + ' – ' + esc(r.respondentName) + '</dd></dl>' +
-    BUS.map(bu => '<div class="rv-bu"><h3><span>Selected ' + bu + ' Models (' + r.models[bu].length + ')</span></h3>' +
+    '<dt>Submitted</dt><dd>' + esc(r.at) + '</dd><dt>Classification</dt><dd>' + esc(r.classification) + '</dd><dt>Respondent</dt><dd>' + esc(r.respondentType) + ' – ' + esc(r.respondentName) + '</dd>' +
+    '<dt>Business Unit</dt><dd>' + esc(bus.join(', ')) + '</dd><dt>Store status</dt><dd>' + esc(storeStatusText(r)) + '</dd></dl>' +
+    bus.map(bu => nc.indexOf(bu) >= 0 ? '<div class="rv-bu"><h3><span>' + bu + ' — not carried in this store</span></h3></div>' :
+      '<div class="rv-bu"><h3><span>Selected ' + bu + ' Models (' + r.models[bu].length + ')</span></h3>' +
       (r.models[bu].length ? '<div class="tags">' + r.models[bu].map(m => '<span class="tag">' + esc(m[0]) + '</span>').join('') + '</div>' : '<div class="none">None</div>') + '</div>').join('') +
     (man.length ? '<div class="rv-bu"><h3><span>Unlisted Models (' + man.length + ')</span></h3><div class="tags">' + man.map(x => '<span class="tag man">' + x.bu + ' · ' + esc(x.m.code) + '</span>').join('') + '</div></div>' : '') +
     '</div></div>' +
-    '<div class="instr">📸 Please take a screenshot of this confirmation and send it to the RMAS Team as proof that your assigned store has completed the DOE Energy Label Survey.</div>' +
+    '<div class="instr">📸 ' + esc(instrText(r)) + '</div>' +
     '<button class="btn block" data-act="saveimg">Save Confirmation Image</button>' +
     '<button class="btn ghost block" style="margin-top:10px" data-act="again">Survey another store</button>';
+}
+const rBus = r => (r.bus && r.bus.length ? r.bus : BUS);
+function storeStatusText(r) {
+  if (r.storeComplete === undefined) return 'COMPLETED';
+  return r.storeComplete ? 'COMPLETED (AV, HA and AC done)' : 'Still pending: ' + (r.pending || []).join(', ');
+}
+function instrText(r) {
+  if (r.storeComplete === false) return 'Please take a screenshot of this confirmation and send it to the RMAS Team as proof of your ' + rBus(r).join(', ') +
+    ' submission. This store still needs ' + (r.pending || []).join(', ') + ' to be answered before it is COMPLETED.';
+  return 'Please take a screenshot of this confirmation and send it to the RMAS Team as proof that your assigned store has completed the DOE Energy Label Survey.';
 }
 function receiptCanvas(r) {
   const W = 1080, P = 60, c = document.createElement('canvas'), x = c.getContext('2d');
@@ -760,6 +878,7 @@ function receiptCanvas(r) {
   };
   field('Store', r.store); field('TS Name', r.ts); field('Region', r.region); field('Date & Time', r.at);
   field('Classification', r.classification); field('Respondent', r.respondentType + ' – ' + r.respondentName);
+  field('Business Unit', rBus(r).join(', ')); field('Store status', storeStatusText(r));
   const group = (title, items, color) => {
     y += 6; ops.push(['line', P, y - 30, W - P, y - 30]);
     ops.push(['text', title, P, y + 10, F(30, 800), '#101521']); y += 56;
@@ -767,11 +886,12 @@ function receiptCanvas(r) {
     wrap(items.join(',  '), F(29, 700), W - 2 * P).forEach(l => { ops.push(['text', l, P, y, F(29, 700), color]); y += 42; });
     y += 14;
   };
-  BUS.forEach(bu => group('Selected ' + bu + ' Models (' + r.models[bu].length + ')', r.models[bu].map(m => m[0]), '#1428A0'));
-  const man = BUS.flatMap(bu => (r.manual[bu] || []).map(m => bu + ' · ' + m.code));
+  rBus(r).forEach(bu => (r.notCarried || []).indexOf(bu) >= 0 ? group(bu + ' — not carried in this store', [], '#1428A0')
+    : group('Selected ' + bu + ' Models (' + r.models[bu].length + ')', r.models[bu].map(m => m[0]), '#1428A0'));
+  const man = rBus(r).flatMap(bu => (r.manual[bu] || []).map(m => bu + ' · ' + m.code));
   if (man.length) group('Unlisted Models (' + man.length + ')', man, '#9a5600');
   y += 10;
-  const note = wrap('Please take a screenshot of this confirmation and send it to the RMAS Team as proof that your assigned store has completed the DOE Energy Label Survey.', F(27, 700), W - 2 * P - 40);
+  const note = wrap(instrText(r), F(27, 700), W - 2 * P - 40);
   ops.push(['rect', P, y, W - 2 * P, note.length * 40 + 40, '#fff7d6', '#e8c547']);
   y += 48; note.forEach(l => { ops.push(['text', l, P + 20, y, F(27, 700), '#5a4300']); y += 40; });
   y += 40;
