@@ -424,7 +424,6 @@ function render() {
 /* ---------------- step 1: store ---------------- */
 function storeLabel(s) {
   if (s.status === 'C') return s.name + '  — ✓ COMPLETED';
-  if (s.status === 'I') return s.name + '  — ● IN PROGRESS' + (s.who ? ' (' + s.who + ')' : '');
   return s.name;
 }
 function viewStore() {
@@ -539,14 +538,14 @@ async function changeStore(key, apply) {
 
 async function claim(key, resuming) {
   const st = BYKEY[key];
-  CLAIM_MSG = { type: 'info', html: 'Checking store availability…' };
+  CLAIM_MSG = { type: 'info', html: 'Checking store…' };
   D.storeKey = key; D.storeName = st ? st.name : D.storeName;
   render();
   let r;
   try { r = await apiPost({ action: 'claim', deviceId: DEVICE, storeKey: key, name: lockName() }, 30000); }
   catch (e) {
     if (resuming) { RESUME = D; D = newDraft(D); }
-    CLAIM_MSG = { type: 'bad', html: '<b>No connection.</b> The store could not be reserved. Your answers are saved on this phone.' +
+    CLAIM_MSG = { type: 'bad', html: '<b>No connection.</b> The store could not be checked. Your answers are saved on this phone.' +
       (resuming ? ' Tap <b>Continue</b> again when you have signal.' : ' <button class="btn light" data-act="retry" style="margin-top:8px;width:100%">Try again</button>') };
     render(); return false;
   }
@@ -557,7 +556,7 @@ async function claim(key, resuming) {
       D = fixDraft(r.draft); toast('Restored your saved answers from the server.', 'ok');
     }
     if (st) presetClass(st);
-    CLAIM_MSG = { type: 'ok', html: '🔒 <b>Reserved for you.</b> Other users cannot answer this store while you work. It is released automatically after ' + LOCKMIN + ' minutes without activity.' };
+    CLAIM_MSG = null;
     const back = D.step || 0;
     if (resuming) STEP = back;
     touch(); syncNow();
