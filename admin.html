@@ -89,6 +89,11 @@ dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;font-weight:700}
 select.mini{min-height:32px;border:1.5px solid #c9d0dd;border-radius:8px;padding:2px 6px;background:#fff}
 tr.dirty td{background:#fff9e6}
 .right{margin-left:auto}
+.scope{max-width:1280px;margin:0 auto;padding:12px 16px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.scope b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.scope select{min-height:38px;border:1.5px solid #c9d0dd;border-radius:10px;padding:5px 10px;background:#fff;max-width:320px}
+.scope.on select{border-color:var(--blue);background:var(--blue-soft);color:var(--blue);font-weight:700}
+.st.A{background:#efe7ff;color:#5b2bb5}
 </style>
 </head>
 <body>
@@ -110,6 +115,8 @@ const buText = (s, i) => { const c = (s.bu || '---').charAt(i) || '-'; return c 
 
 let TOKEN = sessionStorage.getItem('doe:adm'), WHO = sessionStorage.getItem('doe:admName') || '', A = null, TAB = 'overview';
 const F = { st: 'ALL', region: '', q: '', bu: 'AV', buq: '', uStatus: 'Pending Validation', uBu: '', uq: '', subQ: '', subSt: 'SUBMITTED', mdq: '', mdRegion: '', mdBu: 'AV', mq: '', aq: '' };
+// Region / TS filter for the whole dashboard (remembered on this computer)
+try { const g = JSON.parse(localStorage.getItem('doe:adm:scope') || '{}'); F.gRegion = g.r || ''; F.gTs = g.t || ''; } catch (e) { F.gRegion = ''; F.gTs = ''; }
 const DIRTY = {};   // store key → {ob, pr}
 const USEL = {};    // unlisted ids selected
 
@@ -163,7 +170,7 @@ async function load(quiet) {
   try {
     const r = await post({ action: 'adminData' }, 90000);
     if (!r.ok) { if (!quiet) $('#root').innerHTML = '<div class="loading">' + esc(r.error) + '</div>'; return; }
-    A = prep(r); shell(); renderTab();
+    A = prep(r); scopeData(); shell(); renderTab();
   } catch (e) { if (TOKEN && !quiet) $('#root').innerHTML = '<div class="loading">Cannot load: ' + esc(e.message) + ' <button class="btn" onclick="load()">Retry</button></div>'; }
 }
 function prep(r) {
@@ -174,14 +181,39 @@ function prep(r) {
   r.active = r.subs.filter(s => s.status === 'SUBMITTED');
   r.subById = {}; r.subs.forEach(s => r.subById[s.id] = s);
   r.unl = r.unlisted.map(u => ({ id: u[0], subId: u[1], region: u[2], ts: u[3], store: u[4], bu: u[5], name: u[6], code: u[7], date: u[8], status: u[9], by: u[10], at: u[11] }));
+  r.storeList.forEach((s, i) => { s.extra = r.stores[i][15] === 'Y'; });
+  r.extraList = (r.extras || []).map(x => ({ key: x[0], id: x[1], name: x[2], ts: x[3], region: x[4], status: x[5], by: x[6], at: x[7], note: x[8], inSource: x[9] === 'Y' }));
+  r.raw = { storeList: r.storeList, subs: r.subs, unl: r.unl };
   return r;
 }
+// Apply the Region / TS filter: every tab, KPI and export then shows only that region / TS.
+// Submissions follow the store's CURRENT TS (from Inventory), so a reassigned store moves with its answers.
+function scopeData() {
+  const R = A.raw, regions = new Set(R.storeList.map(s => s.region));
+  if (F.gRegion && !regions.has(F.gRegion)) F.gRegion = '';
+  if (F.gTs && !R.storeList.some(s => s.ts === F.gTs && (!F.gRegion || s.region === F.gRegion))) F.gTs = '';
+  try { localStorage.setItem('doe:adm:scope', JSON.stringify({ r: F.gRegion, t: F.gTs })); } catch (e) {}
+  const ok = (region, ts) => (!F.gRegion || region === F.gRegion) && (!F.gTs || ts === F.gTs);
+  A.storeList = R.storeList.filter(s => ok(s.region, s.ts));
+  const inScope = (key, region, ts) => { const st = A.byKey[key]; return st ? ok(st.region, st.ts) : ok(region, ts); };
+  A.subs = R.subs.filter(s => inScope(s.key, s.region, s.ts));
+  A.active = A.subs.filter(s => s.status === 'SUBMITTED');
+  A.unl = R.unl.filter(u => { const s = A.subById[u.subId]; return s ? inScope(s.key, s.region, s.ts) : ok(u.region, u.ts); });
+}
+function scopeHtml() {
+  const R = A.raw, regions = [...new Set(R.storeList.map(s => s.region))].sort();
+  const ts = [...new Set(R.storeList.filter(s => !F.gRegion || s.region === F.gRegion).map(s => s.ts))].sort();
+  return '<b>Filter</b><select data-g="region" aria-label="Region filter"><option value="">All regions</option>' + regions.map(r => '<option' + (r === F.gRegion ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>' +
+    '<select data-g="ts" aria-label="TS filter"><option value="">All TS' + (F.gRegion ? ' in ' + esc(F.gRegion) : '') + ' (' + ts.length + ')</option>' + ts.map(t => '<option' + (t === F.gTs ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>' +
+    (F.gRegion || F.gTs ? '<button class="btn sm ghost" data-gclear="1">Clear filter</button><span class="muted" style="font-size:12.5px">Showing ' + A.storeList.length + ' of ' + R.storeList.length + ' stores · exports follow this filter</span>' : '');
+}
+function setScope(region, ts) { F.gRegion = region || ''; F.gTs = ts || ''; scopeData(); renderTab(); }
 function shell() {
   if ($('#tabs')) { $('#meta').textContent = metaText(); return; }
   const tabs = [['overview', 'Overview'], ['stores', 'Store Status'], ['bu', 'Business Units'], ['unlisted', 'Unlisted Models'], ['subs', 'Submissions'], ['master', 'Master Data'], ['audit', 'Audit Log'], ['settings', 'Settings & Export']];
   $('#root').innerHTML = '<header class="top"><div class="brand"><small>Samsung CE · RMAS Admin</small><b>DOE Energy Label Compliance Survey</b></div>' +
     '<span class="meta" id="meta">' + esc(metaText()) + '</span><button id="refresh">↻ Refresh</button><button id="out">Log out</button></header>' +
-    '<nav class="tabs" id="tabs">' + tabs.map(t => '<button data-tab="' + t[0] + '"' + (t[0] === TAB ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</nav><main id="main"></main>';
+    '<nav class="tabs" id="tabs">' + tabs.map(t => '<button data-tab="' + t[0] + '"' + (t[0] === TAB ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</nav><div class="scope" id="scope"></div><main id="main"></main>';
   $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; TAB = b.dataset.tab; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); renderTab(); };
   $('#refresh').onclick = () => load(true).then(() => toast('Updated', 'ok'));
   $('#out').onclick = logout;
@@ -189,7 +221,8 @@ function shell() {
 function metaText() { return WHO + ' · data as of ' + A.serverTime + (A.source.orgStale || A.source.modelsStale ? ' · ⚠ using offline copy of source list' : ''); }
 function renderTab() {
   const m = $('#main'); if (!m) return;
-  const v = { overview: vOverview, stores: vStores, bu: vBU, unlisted: vUnlisted, subs: vSubs, master: vMaster, audit: vAudit, settings: vSettings }[TAB];
+  const sc = $('#scope'); if (sc) { sc.innerHTML = scopeHtml(); sc.classList.toggle('on', !!(F.gRegion || F.gTs)); }
+  const v ={ overview: vOverview, stores: vStores, bu: vBU, unlisted: vUnlisted, subs: vSubs, master: vMaster, audit: vAudit, settings: vSettings }[TAB];
   m.innerHTML = v();
   const s = m.querySelector('[data-focus]'); if (s && s.dataset.focus === F._focus) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
 }
@@ -215,7 +248,7 @@ function vOverview() {
     '</tbody></table></div></section>';
   const tsRows = Object.keys(ts).map(k => ({ region: k.split('\u0001')[0], ts: k.split('\u0001')[1], c: counts(ts[k]) })).sort((a, b) => pct(a.c.C, a.c.n) - pct(b.c.C, b.c.n) || a.ts.localeCompare(b.ts));
   h += '<section class="panel"><h2>TS Monitoring</h2><p class="sub">Lowest completion first · click a row to see the stores</p><div class="tw"><table><thead><tr><th>TS Name</th><th>Region</th><th class="n">Assigned</th><th class="n">Done</th><th class="n">Pending</th><th>Completion</th></tr></thead><tbody>' +
-    tsRows.map(t => '<tr class="click" data-ts="' + esc(t.ts) + '"><td><b>' + esc(t.ts) + '</b></td><td>' + esc(t.region) + '</td><td class="n">' + t.c.n + '</td><td class="n">' + t.c.C + '</td><td class="n">' + (t.c.P + t.c.I + t.c.H) + '</td><td>' + pctHtml(t.c.C, t.c.n) + '</td></tr>').join('') +
+    tsRows.map(t => '<tr class="click" data-ts="' + esc(t.ts) + '" data-tsr="' + esc(t.region) + '"><td><b>' + esc(t.ts) + '</b></td><td>' + esc(t.region) + '</td><td class="n">' + t.c.n + '</td><td class="n">' + t.c.C + '</td><td class="n">' + (t.c.P + t.c.I + t.c.H) + '</td><td>' + pctHtml(t.c.C, t.c.n) + '</td></tr>').join('') +
     '</tbody></table></div></section></div>';
   return h;
 }
@@ -224,17 +257,15 @@ function kpi(l, v, s, cls) { return '<div class="kpi ' + (cls || '') + '"><small
 /* ---------------- store status ---------------- */
 function vStores() {
   const q = F.q.toLowerCase();
-  const regions = [...new Set(A.storeList.map(s => s.region))].sort();
-  const list = A.storeList.filter(s => (F.st === 'ALL' || s.status === F.st) && (!F.region || s.region === F.region) &&
+  const list = A.storeList.filter(s => (F.st === 'ALL' || s.status === F.st) &&
     (!q || (s.name + ' ' + s.ts + ' ' + s.region + ' ' + s.id + ' ' + s.who).toLowerCase().indexOf(q) >= 0));
   const c = counts(A.storeList);
   return '<section class="panel"><h2>Store Status Monitoring</h2><p class="sub">In-progress stores auto-release after ' + A.settings.lockMinutes + ' minutes without activity.</p><div class="tools">' +
     [['ALL', 'All (' + c.n + ')'], ['PENDING', 'Pending (' + c.P + ')'], ['PARTIAL', 'Partial (' + c.H + ')'], ['IN PROGRESS', 'In Progress (' + c.I + ')'], ['COMPLETED', 'Completed (' + c.C + ')']].map(x => '<button class="chip' + (F.st === x[0] ? ' on' : '') + '" data-st="' + x[0] + '">' + x[1] + '</button>').join('') +
-    '<select data-f="region"><option value="">All regions</option>' + regions.map(r => '<option' + (r === F.region ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>' +
     '<input type="search" data-f="q" data-focus="q" placeholder="Search store, TS, region…" value="' + esc(F.q) + '">' +
-    '<button class="btn ghost" data-exp="stores">Export</button></div>' +
+    '<button class="btn" data-addstore="1">+ Add store</button><button class="btn ghost" data-exp="stores">Export</button></div>' +
     '<div class="muted" style="margin-bottom:6px">' + list.length + ' store(s)</div><div class="tw"><table><thead><tr><th>Store</th><th>TS</th><th>Region</th><th>Class.</th><th>Status</th><th>AV / HA / AC</th><th>Respondent / Activity</th><th></th></tr></thead><tbody>' +
-    list.slice(0, 1500).map(s => '<tr><td><b>' + esc(s.name) + '</b><div class="muted" style="font-size:12px">' + esc(s.id) + '</div></td><td>' + esc(s.ts) + '</td><td>' + esc(s.region) + '</td><td>' + clsText(s) + '</td>' +
+    list.slice(0, 1500).map(s => '<tr><td><b>' + esc(s.name) + '</b>' + (s.extra ? ' <span class="st A">ADDED</span>' : '') + '<div class="muted" style="font-size:12px">' + esc(s.id) + '</div></td><td>' + esc(s.ts) + '</td><td>' + esc(s.region) + '</td><td>' + clsText(s) + '</td>' +
       '<td><span class="st ' + ST[s.status] + '">' + s.status + '</span></td><td>' + busHtml(s) + '</td><td>' + (s.status === 'IN PROGRESS' ? esc(s.who || '—') + '<div class="muted" style="font-size:12px">last active ' + esc(s.last) + ' · auto-release ' + esc(s.freeAt.slice(11, 16)) + '</div>' : s.who ? esc(s.who) + '<div class="muted" style="font-size:12px">' + esc(s.doneAt || s.last) + '</div>' : '') + '</td>' +
       '<td style="white-space:nowrap">' + s.subIds.map(id => { const x = A.subById[id], tag = x ? x.bus.join('+') : id; return '<button class="btn sm light" data-view="' + esc(id) + '" title="' + esc(id) + '">View ' + esc(tag) + '</button> '; }).join('') +
       (s.status === 'IN PROGRESS' ? '<button class="btn sm danger" data-release="' + esc(s.key) + '">Release lock</button>' : '') + '</td></tr>').join('') +
@@ -330,7 +361,9 @@ function vMaster() {
   const opt = (v, cur) => ['', 'Y', 'N'].map(o => '<option value="' + o + '"' + (o === cur ? ' selected' : '') + '>' + (o === 'Y' ? 'Yes' : o === 'N' ? 'No' : '—') + '</option>').join('');
   const nd = Object.keys(DIRTY).length;
   let h = '<section class="panel"><h2>Regions, TS and Stores</h2>' +
-    '<div class="note info">Region, TS and Store come from the <b>' + esc(A.source.org) + '</b> (as of ' + esc(A.source.orgAt || '') + '). Add, edit, assign or remove them in the <b>Inventory Tool</b> — changes appear here within 5 minutes. This keeps one master list for all RMAS tools; past survey records are never changed.</div>' +
+    '<div class="note info">Region, TS and Store come from the <b>' + esc(A.source.org) + '</b> (as of ' + esc(A.source.orgAt || '') + '). Edit, reassign or remove them in the <b>Inventory Tool</b> — changes appear here within 5 minutes. ' +
+    'A store missing from that list can be added below for <b>this DOE survey only</b>; once the same store name is in the Inventory Tool, the Inventory version is used automatically. Past survey records are never changed.</div>' +
+    extrasHtml() +
     '<div class="cards" style="margin-bottom:12px">' + kpi('Regions', regions.length) + kpi('Trade Supervisors', tsN) + kpi('Stores', A.storeList.length) + kpi('Outbase stores', A.storeList.filter(s => s.ob === 'Y').length, 'tagged in this tool') + '</div>' +
     '<h2 style="margin-top:6px">Outbase / Promoter classification</h2><p class="sub">Tag each store. Respondents see only the matching choices. Untagged stores let the respondent choose.</p><div class="tools">' +
     '<select data-f="mdRegion"><option value="">All regions</option>' + regions.map(r => '<option' + (r === F.mdRegion ? ' selected' : '') + '>' + esc(r) + '</option>').join('') + '</select>' +
@@ -362,6 +395,42 @@ function vMaster() {
         '<button class="btn sm light" data-mop="EDIT" data-code="' + esc(m.code) + '">Edit</button> ' + (m.origin === 'EDITED' ? '<button class="btn sm ghost" data-mop="RESTORE" data-code="' + esc(m.code) + '">Undo edit</button> ' : '') + '<button class="btn sm danger" data-mop="' + (m.origin === 'ADDED' ? 'RESTORE' : 'HIDE') + '" data-code="' + esc(m.code) + '">Remove</button>') + '</td></tr>').join('') +
     '</tbody></table></div></section>';
   return h;
+}
+function extrasHtml() {
+  const list = A.extraList.filter(x => x.status === 'ACTIVE' && (!F.gRegion || x.region === F.gRegion) && (!F.gTs || x.ts === F.gTs));
+  return '<div class="tools" style="margin-top:4px"><h2 style="margin:0;flex:1">Stores added for this survey (' + list.length + ')</h2><button class="btn" data-addstore="1">+ Add store</button></div>' +
+    (list.length ? '<div class="tw" style="max-height:40vh;margin-bottom:16px"><table><thead><tr><th>Store</th><th>TS</th><th>Region</th><th>Added</th><th></th></tr></thead><tbody>' +
+      list.map(x => '<tr><td><b>' + esc(x.name) + '</b><div class="muted" style="font-size:12px">' + esc(x.id) + '</div></td><td>' + esc(x.ts) + '</td><td>' + esc(x.region) + '</td><td>' + esc(x.by) + '<div class="muted" style="font-size:12px">' + esc(x.at) + '</div></td><td>' +
+        (x.inSource ? '<span class="st C">now in Inventory — using that</span>' : '<button class="btn sm danger" data-rmstore="' + esc(x.key) + '">Remove</button>') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<p class="muted" style="margin:0 0 16px">None. All stores come from the Inventory Tool.</p>');
+}
+async function addStore() {
+  const R = A.raw.storeList, regions = [...new Set(R.map(s => s.region))].sort(), tsAll = [...new Set(R.map(s => s.ts))].sort();
+  const v = await modal('Add store (DOE survey only)', '<div class="note info">The store is added to this survey only. Please also add it in the <b>Inventory Tool</b> so all RMAS tools have it — once it is there, the Inventory version is used here automatically.</div>' +
+    '<label>Region</label><input name="region" list="dl-reg" value="' + esc(F.gRegion) + '" autocomplete="off"><datalist id="dl-reg">' + regions.map(r => '<option value="' + esc(r) + '">').join('') + '</datalist>' +
+    '<label>Trade Supervisor (TS)</label><input name="ts" list="dl-ts" value="' + esc(F.gTs) + '" autocomplete="off"><datalist id="dl-ts">' + tsAll.map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+    '<label>Store name</label><input name="name" maxlength="120" placeholder="e.g. ABENSON_SM CITY CLARK_PAMPANGA_1225">' +
+    '<label>Store ID (optional)</label><input name="id" maxlength="40">',
+    [{ t: 'Cancel', v: null }, { t: 'Add store', primary: true, v: 'vals' }]);
+  if (!v) return;
+  if (!v.region.trim() || !v.ts.trim() || !v.name.trim()) return toast('Region, TS and store name are required.', 'bad');
+  const up = s => s.trim().toUpperCase().replace(/\s+/g, ' ');
+  if (!regions.includes(up(v.region))) {
+    const ok = await modal('New region?', '<p><b>' + esc(up(v.region)) + '</b> is not an existing region. Add the store under this new region?</p>', [{ t: 'Cancel', v: false }, { t: 'Yes', v: true, primary: true }]);
+    if (!ok) return;
+  }
+  const r = await post({ action: 'addStore', region: v.region, ts: v.ts, name: v.name, id: v.id });
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Store added — it is now in the survey store list', 'ok'); await load(true);
+}
+async function removeStore(key) {
+  const x = A.extraList.find(e => e.key === key); if (!x) return;
+  const v = await modal('Remove ' + x.name + '?', '<p>It will disappear from the survey store list. It stays in the “Added Stores” tab of the Sheet marked REMOVED, and this is written to the Audit Log.</p><label>Reason</label><input name="reason" maxlength="200">',
+    [{ t: 'Cancel', v: null }, { t: 'Remove store', cls: 'danger', v: 'vals' }]);
+  if (!v) return;
+  const r = await post({ action: 'removeStore', key: key, reason: v.reason });
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Store removed', 'ok'); await load(true);
 }
 async function editModel(op, code, preset) {
   const bu = F.mdBu, cur = code ? (A.models[bu] || []).find(m => m[0] === code) || (A.baseModels[bu] || []).find(m => m[0] === code) || [code, '', ''] : null;
@@ -447,7 +516,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.f && t.tagName === 'SELECT') { F[t.dataset.f] = t.value; renderTab(); }
+  if (t.dataset.g) { if (t.dataset.g === 'region') setScope(t.value, ''); else setScope(F.gRegion, t.value); }
+  else if (t.dataset.f && t.tagName === 'SELECT') { F[t.dataset.f] = t.value; renderTab(); }
   else if (t.dataset.cls) {
     const s = A.byKey[t.dataset.k], cur = DIRTY[s.key] || { ob: s.ob, pr: s.pr }; cur[t.dataset.cls] = t.value;
     if (cur.ob === s.ob && cur.pr === s.pr) delete DIRTY[s.key]; else DIRTY[s.key] = cur;
@@ -472,9 +542,12 @@ document.addEventListener('submit', async e => {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,tr,.kpi'); if (!t || !A) return;
   const d = t.dataset;
-  if (d.st) { F.st = d.st; renderTab(); }
-  else if (d.region) { F.region = d.region; F.st = 'ALL'; F.q = ''; TAB = 'stores'; sync(); }
-  else if (d.ts) { F.q = d.ts; F.region = ''; F.st = 'ALL'; TAB = 'stores'; sync(); }
+  if (d.gclear) setScope('', '');
+  else if (d.addstore) addStore();
+  else if (d.rmstore) removeStore(d.rmstore);
+  else if (d.st) { F.st = d.st; renderTab(); }
+  else if (d.region) { F.st = 'ALL'; F.q = ''; TAB = 'stores'; F.gRegion = d.region; F.gTs = ''; scopeData(); sync(); }
+  else if (d.ts) { F.st = 'ALL'; F.q = ''; TAB = 'stores'; F.gRegion = d.tsr || ''; F.gTs = d.ts; scopeData(); sync(); }
   else if (d.goBu) { F.bu = d.goBu; TAB = 'bu'; sync(); }
   else if (d.bu && t.classList.contains('kpi')) { F.bu = d.bu; renderTab(); }
   else if (d.model) {
