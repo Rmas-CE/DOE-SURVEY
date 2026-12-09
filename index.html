@@ -914,11 +914,17 @@ async function start() {
   if (!/^https:\/\//.test(API)) { $('#app').innerHTML = '<div class="note bad"><b>Setup needed:</b> the Web app URL is not set in index.html (API_URL).</div>'; return; }
   const saved = fixDraft(lsGet(LS_DRAFT));
   const cached = lsGet(LS_DATA);
-  if (cached && cached.stores) { try { setData(cached); } catch (e) {} }
-  try { const j = await loadData(); setData(j); lsSet(LS_DATA, j); }
-  catch (e) {
-    if (!DATA) { $('#app').innerHTML = '<div class="note bad"><b>Cannot load the survey.</b> Check your internet connection and reload the page.<br><small>' + esc(e.message) + '</small></div>'; return; }
-    toast('Offline — showing the last saved store list.', 'bad');
+  if (cached && cached.stores) { try { setData(cached); } catch (e) { DATA = null; } }
+  // May naka-save na listahan sa phone → ipakita agad; ang bagong listahan ay kinukuha sa background.
+  const fresh = loadData();
+  if (!DATA) {
+    try { const j = await fresh; setData(j); lsSet(LS_DATA, j); }
+    catch (e) { $('#app').innerHTML = '<div class="note bad"><b>Cannot load the survey.</b> Check your internet connection and reload the page.<br><small>' + esc(e.message) + '</small></div>'; return; }
+  } else {
+    fresh.then(j => {
+      lsSet(LS_DATA, j);
+      if (STEP === 0) { setData(j); refreshStoreView(); }
+    }).catch(() => toast('Offline — showing the last saved store list.', 'bad'));
   }
   D = newDraft(saved);
   if (saved.storeKey && BYKEY[saved.storeKey] && BYKEY[saved.storeKey].status === 'C') {
@@ -929,20 +935,30 @@ async function start() {
   } else if (saved.storeKey) {
     D = saved; D.storeKey = ''; D.storeName = '';   // nothing answered yet: keep region/TS, choose the store again
   }
-  const last = lsGet(LS_LAST);
   setSync(navigator.onLine ? 'local' : 'offline');
-  STEP = 0; render();
-  if (last) {
-    const el = document.createElement('div'); el.className = 'src';
-    el.innerHTML = '<button class="btn light" data-act="last" style="min-height:40px;font-size:14px">View last confirmation (' + esc(last.id) + ')</button>';
-    $('#app').appendChild(el);
-  }
+  STEP = 0; renderStart();
   // refresh store status every minute while choosing a store
   setInterval(async () => {
     if (STEP !== 0 || document.visibilityState !== 'visible') return;
     if (document.activeElement && document.activeElement.tagName === 'SELECT') return;
-    try { const j = await loadData(); setData(j); lsSet(LS_DATA, j); if (STEP === 0 && !document.querySelector('.modal')) render(); } catch (e) {}
+    try { const j = await loadData(); setData(j); lsSet(LS_DATA, j); if (STEP === 0 && !document.querySelector('.modal')) renderStart(); } catch (e) {}
   }, 60000);
+}
+function renderStart() {
+  render();
+  const last = lsGet(LS_LAST);
+  if (last && STEP === 0) {
+    const el = document.createElement('div'); el.className = 'src';
+    el.innerHTML = '<button class="btn light" data-act="last" style="min-height:40px;font-size:14px">View last confirmation (' + esc(last.id) + ')</button>';
+    $('#app').appendChild(el);
+  }
+}
+// Bagong listahan galing sa server: i-render ulit ang store step (hintayin munang isara ang pop-up / dropdown)
+function refreshStoreView() {
+  if (STEP !== 0) return;
+  const busy = document.querySelector('.modal') || (document.activeElement && document.activeElement.tagName === 'SELECT');
+  if (busy) { setTimeout(refreshStoreView, 700); return; }
+  renderStart();
 }
 start();
 </script>
