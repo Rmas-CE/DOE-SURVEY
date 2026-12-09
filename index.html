@@ -27,11 +27,7 @@ button,input,select{font:inherit;color:inherit}
 .wrap{max-width:640px;margin:0 auto;padding:0 14px}
 .deadline{background:#0b1a6b;color:#fff;padding:12px 16px;text-align:center}
 .deadline h1{margin:0;font-size:15px;letter-spacing:.06em;font-weight:800}
-.deadline p{margin:3px 0 0;font-size:13.5px;font-weight:700;color:#ffd75e}
-.deadline .cd{font-size:12px;opacity:.85;font-weight:500;color:#fff}
-body.compact .deadline{padding:6px 12px}
-body.compact .deadline h1,body.compact .deadline .cd{display:none}
-body.compact .deadline p{margin:0;font-size:12px}
+body.compact .deadline{display:none}
 .steps{display:flex;gap:4px;margin:14px 0 6px;padding:0;list-style:none}
 .steps li{flex:1;text-align:center}
 .steps button{all:unset;cursor:pointer;display:block;width:100%;padding:4px 0}
@@ -178,8 +174,6 @@ dl.sum dd{margin:0;font-weight:700;word-break:break-word}
 </header>
 <div class="deadline" id="deadline">
   <h1>DOE ENERGY LABEL COMPLIANCE SURVEY</h1>
-  <p>DEADLINE: MONDAY, DECEMBER 7, 2026 – END OF DAY</p>
-  <div class="cd" id="countdown"></div>
 </div>
 
 <div class="wrap">
@@ -209,7 +203,6 @@ const isNC = bu => D.nc.indexOf(bu) >= 0;
 const answeredBus = d => d.bus.filter(b => d.nc.indexOf(b) < 0);
 const C_REG = 'Regular', C_OP = 'Outbase – With Promoter', C_ON = 'Outbase – Non-Promoter';
 const LS_DRAFT = 'doe:draft:v1', LS_DEV = 'doe:device', LS_DATA = 'doe:data:v1', LS_LAST = 'doe:lastReceipt:v1';
-const DEADLINE = new Date('2026-12-07T23:59:59+08:00');
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -389,12 +382,6 @@ function modal(title, html, buttons) {
 }
 const confirmBox = (title, html, yes, no) => modal(title, html, [{ t: no || 'Cancel', v: false }, { t: yes || 'Yes', v: true, primary: true }]);
 
-function countdown() {
-  const ms = DEADLINE - Date.now(), el = $('#countdown');
-  if (ms <= 0) { el.textContent = 'The deadline has passed.'; el.style.color = '#ffb4b4'; return; }
-  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
-  el.textContent = (d ? d + ' day' + (d > 1 ? 's' : '') + ' ' : '') + h + ' hr ' + (d ? '' : m + ' min ') + 'left';
-}
 // Photo + notes so respondents can tell an OLD DOE label from a NEW one (new labels are not part of the survey)
 function guideHtml(open) {
   return '<details class="guide"' + (open ? ' open' : '') + '><summary>📷 OLD or NEW DOE label? How to check</summary><div class="gb">' +
@@ -410,8 +397,8 @@ function guideHtml(open) {
     '</div></details>';
 }
 function showReminder() {
-  modal('Reminder', '<div class="mdead"><b>DOE ENERGY LABEL COMPLIANCE SURVEY</b><span>DEADLINE: MONDAY, DECEMBER 7, 2026 – END OF DAY</span></div>' +
-    '<p>All TS must ensure that their assigned stores have completed the DOE Energy Label Compliance Survey before the deadline.</p>' +
+  modal('Reminder', '<div class="mdead"><b>DOE ENERGY LABEL COMPLIANCE SURVEY</b></div>' +
+    '<p>All TS must ensure that their assigned stores have completed the DOE Energy Label Compliance Survey.</p>' +
     '<p>Tick only the displayed Samsung models with an <b>OLD</b> or <b>missing</b> DOE Energy Label. Models that already have the <b>NEW</b> label are not included.</p>' +
     guideHtml(false), [{ t: 'I understand', primary: true }]);
 }
@@ -923,7 +910,6 @@ function saveImage() {
 
 /* ---------------- start ---------------- */
 async function start() {
-  countdown(); setInterval(countdown, 60000);
   showReminder();
   if (!/^https:\/\//.test(API)) { $('#app').innerHTML = '<div class="note bad"><b>Setup needed:</b> the Web app URL is not set in index.html (API_URL).</div>'; return; }
   const saved = fixDraft(lsGet(LS_DRAFT));

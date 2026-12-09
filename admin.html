@@ -183,8 +183,84 @@ function prep(r) {
   r.unl = r.unlisted.map(u => ({ id: u[0], subId: u[1], region: u[2], ts: u[3], store: u[4], bu: u[5], name: u[6], code: u[7], date: u[8], status: u[9], by: u[10], at: u[11] }));
   r.storeList.forEach((s, i) => { s.extra = r.stores[i][15] === 'Y'; });
   r.extraList = (r.extras || []).map(x => ({ key: x[0], id: x[1], name: x[2], ts: x[3], region: x[4], status: x[5], by: x[6], at: x[7], note: x[8], inSource: x[9] === 'Y' }));
+  // Show the store's CURRENT TS / region / name (Inventory master) — old submissions saved the TS name in an older format
+  // (e.g. "MICHAEL HANDIG" vs "HANDIG, MICHAEL"), which made one TS look like two. The Sheet keeps the original values.
+  r.subs.forEach(s => {
+    if (!s.ckey) s.ckey = s.key;
+    s.tsOrig = s.ts; s.storeOrig = s.store;
+    const st = r.byKey[s.ckey]; if (st) { s.ts = st.ts; s.region = st.region; s.store = st.name; }
+  });
+  r.unl.forEach(u => { const s = r.subById[u.subId]; u.tsOrig = u.ts; if (s && r.byKey[s.ckey]) { u.ts = s.ts; u.region = s.region; u.store = s.store; } });
+  r.linkList = (r.links || []).map(x => ({ from: x[0], fromName: x[1], to: x[2], toName: x[3], status: x[4], by: x[5], at: x[6] }));
   r.raw = { storeList: r.storeList, subs: r.subs, unl: r.unl };
   return r;
+}
+/* ---- submissions whose store name is no longer in the master list (renamed / removed in Inventory) ---- */
+const words = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(w => w && (!/^\d+$/.test(w) || w.length > 3));
+const personKey = v => words(v).sort().join(' ');   // "HANDIG, MICHAEL" = "MICHAEL HANDIG"
+function nameSim(a, b) {
+  const x = new Set(words(a)), y = new Set(words(b)); let n = 0; x.forEach(w => { if (y.has(w)) n++; });
+  return n / Math.max(1, Math.min(x.size, y.size)) * (2 * n / Math.max(1, x.size + y.size));
+}
+function orphanGroups() {
+  const g = {};
+  A.raw.subs.filter(s => s.status === 'SUBMITTED' && !A.byKey[s.ckey]).forEach(s => {
+    const x = g[s.key] = g[s.key] || { key: s.key, store: s.store, ts: s.ts, region: s.region, subs: [] }; x.subs.push(s);
+  });
+  return Object.values(g).filter(x => (!F.gRegion || x.region === F.gRegion) && (!F.gTs || personKey(x.ts) === personKey(F.gTs)))
+    .sort((a, b) => a.region.localeCompare(b.region) || a.store.localeCompare(b.store));
+}
+function suggestFor(o) {
+  return A.raw.storeList.map(s => ({ s: s, sc: nameSim(o.store, s.name) + (personKey(o.ts) === personKey(s.ts) ? 0.3 : 0) + (o.region === s.region ? 0.05 : 0) }))
+    .sort((a, b) => b.sc - a.sc).slice(0, 8);
+}
+const storeOpt = s => s.name + '  ·  ' + s.ts + '  ·  ' + s.region;
+function orphanHtml() {
+  const list = orphanGroups(), links = A.linkList.filter(l => l.status === 'LINKED');
+  if (!list.length && !links.length) return '';
+  let h = '<section class="panel" id="orphans"><h2>Answers not matched to a store' + (list.length ? ' <span class="st X">' + list.length + '</span>' : '') + '</h2>' +
+    '<p class="sub">These stores were renamed or removed in the Inventory Tool after the TS answered, so the answers do not count for any store yet. Choose the current store and tap <b>Link</b> — the old submission is not changed; it is only matched to the new name.</p>';
+  if (list.length) {
+    h += '<datalist id="dl-stores">' + A.raw.storeList.map(s => '<option value="' + esc(storeOpt(s)) + '">').join('') + '</datalist>' +
+      '<div class="tw" style="max-height:60vh"><table><thead><tr><th>Store name when answered</th><th>TS / Region</th><th>Submission</th><th style="min-width:340px">Link to current store</th><th></th></tr></thead><tbody>' +
+      list.map(o => {
+        const sg = suggestFor(o), best = sg[0] && sg[0].sc >= 0.9 ? sg[0].s : null;
+        return '<tr><td><b>' + esc(o.store) + '</b></td><td>' + esc(o.ts) + '<div class="muted" style="font-size:12px">' + esc(o.region) + '</div></td><td>' +
+          o.subs.map(s => '<button class="btn sm light" data-view="' + esc(s.id) + '">' + esc(s.id) + ' · ' + esc(s.bus.join('+')) + '</button>').join(' ') + '</td>' +
+          '<td><select class="mini" data-lsel="' + esc(o.key) + '" style="width:100%;margin-bottom:4px"><option value="">— suggested stores —</option>' +
+          sg.map(z => '<option value="' + esc(z.s.key) + '"' + (best && z.s.key === best.key ? ' selected' : '') + '>' + esc(storeOpt(z.s)) + (z.s.status !== 'PENDING' ? '  [' + z.s.status + ']' : '') + '</option>').join('') + '</select>' +
+          '<input class="mini" list="dl-stores" data-lsearch="' + esc(o.key) + '" placeholder="…or type to search all stores" style="width:100%;min-height:32px;border:1.5px solid #c9d0dd;border-radius:8px;padding:2px 8px"></td>' +
+          '<td><button class="btn sm" data-link="' + esc(o.key) + '">Link</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  } else h += '<div class="note info" style="margin:0 0 10px">All submitted answers are matched to a current store.</div>';
+  if (links.length) h += '<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Linked store names (' + links.length + ')</summary><div class="tw" style="max-height:40vh;margin-top:8px"><table><thead><tr><th>Old name</th><th>Now counts for</th><th>Linked by</th><th></th></tr></thead><tbody>' +
+    links.map(l => '<tr><td>' + esc(l.fromName) + '</td><td><b>' + esc(l.toName) + '</b></td><td>' + esc(l.by) + '<div class="muted" style="font-size:12px">' + esc(l.at) + '</div></td><td><button class="btn sm ghost" data-unlink="' + esc(l.from) + '">Unlink</button></td></tr>').join('') +
+    '</tbody></table></div></details>';
+  return h + '</section>';
+}
+async function linkStore(from) {
+  const sel = document.querySelector('[data-lsel="' + CSS.escape(from) + '"]'), q = document.querySelector('[data-lsearch="' + CSS.escape(from) + '"]');
+  let to = null;
+  if (q && q.value.trim()) { to = A.raw.storeList.find(s => storeOpt(s) === q.value.trim()); if (!to) return toast('Pick a store from the list that appears while typing.', 'bad'); }
+  else if (sel && sel.value) to = A.byKey[sel.value];
+  if (!to) return toast('Choose the current store first.', 'bad');
+  const o = orphanGroups().find(x => x.key === from) || { store: from, subs: [] };
+  const clash = o.subs.flatMap(s => s.bus).filter(b => (to.bu || '---').charAt(BUS.indexOf(b)) !== '-');
+  const ok = await modal('Link store?', '<p>Answers for <b>' + esc(o.store) + '</b> (' + esc(o.subs.map(s => s.id).join(', ')) + ') will count for:</p><p><b>' + esc(to.name) + '</b><br><span class="muted">TS ' + esc(to.ts) + ' · ' + esc(to.region) + ' · now ' + esc(to.status) + '</span></p>' +
+    (clash.length ? '<div class="note warn"><b>' + esc([...new Set(clash)].join(', ')) + '</b> is already answered for this store. The newest submission will be shown for it; you can reopen the extra one in Submissions.</div>' : ''),
+    [{ t: 'Cancel', v: false }, { t: 'Link', v: true, primary: true }]);
+  if (!ok) return;
+  const r = await post({ action: 'linkStore', from: from, to: to.key });
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Linked — answers now count for ' + to.name, 'ok'); await load(true);
+}
+async function unlinkStore(from) {
+  const l = A.linkList.find(x => x.from === from && x.status === 'LINKED'); if (!l) return;
+  const ok = await modal('Unlink?', '<p>Answers for <b>' + esc(l.fromName) + '</b> will no longer count for <b>' + esc(l.toName) + '</b>.</p>', [{ t: 'Cancel', v: false }, { t: 'Unlink', v: true, cls: 'danger' }]);
+  if (!ok) return;
+  const r = await post({ action: 'unlinkStore', from: from });
+  if (!r.ok) return toast(r.error, 'bad');
+  toast('Unlinked', 'ok'); await load(true);
 }
 // Apply the Region / TS filter: every tab, KPI and export then shows only that region / TS.
 // Submissions follow the store's CURRENT TS (from Inventory), so a reassigned store moves with its answers.
@@ -196,9 +272,9 @@ function scopeData() {
   const ok = (region, ts) => (!F.gRegion || region === F.gRegion) && (!F.gTs || ts === F.gTs);
   A.storeList = R.storeList.filter(s => ok(s.region, s.ts));
   const inScope = (key, region, ts) => { const st = A.byKey[key]; return st ? ok(st.region, st.ts) : ok(region, ts); };
-  A.subs = R.subs.filter(s => inScope(s.key, s.region, s.ts));
+  A.subs = R.subs.filter(s => inScope(s.ckey, s.region, s.ts));
   A.active = A.subs.filter(s => s.status === 'SUBMITTED');
-  A.unl = R.unl.filter(u => { const s = A.subById[u.subId]; return s ? inScope(s.key, s.region, s.ts) : ok(u.region, u.ts); });
+  A.unl = R.unl.filter(u => { const s = A.subById[u.subId]; return s ? inScope(s.ckey, s.region, s.ts) : ok(u.region, u.ts); });
 }
 function scopeHtml() {
   const R = A.raw, regions = [...new Set(R.storeList.map(s => s.region))].sort();
@@ -226,7 +302,7 @@ function renderTab() {
   m.innerHTML = v();
   const s = m.querySelector('[data-focus]'); if (s && s.dataset.focus === F._focus) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
 }
-setInterval(() => { if (A && document.visibilityState === 'visible' && !document.querySelector('.modal') && !Object.keys(DIRTY).length) load(true); }, 120000);
+setInterval(() => { if (A && document.visibilityState === 'visible' && !document.querySelector('.modal') && !Object.keys(DIRTY).length && !(document.activeElement && document.activeElement.closest('#orphans'))) load(true); }, 120000);
 
 /* ---------------- overview ---------------- */
 function counts(list) { const c = { n: list.length, C: 0, I: 0, P: 0, H: 0 }; list.forEach(s => c[ST[s.status] || 'P']++); return c; }
@@ -236,7 +312,9 @@ function vOverview() {
   const reg = {}, ts = {};
   A.storeList.forEach(s => { (reg[s.region] = reg[s.region] || []).push(s); const k = s.region + '\u0001' + s.ts; (ts[k] = ts[k] || []).push(s); });
   const buN = {}; BUS.forEach(b => buN[b] = lines.filter(l => l[0] === b).length);
-  let h = '<div class="cards">' +
+  const orph = orphanGroups().length;
+  let h = (orph ? '<div class="note bad" style="cursor:pointer" data-goorph="1"><b>' + orph + ' store(s) have answers that are not matched to a current store</b> (store renamed or removed in the Inventory Tool). These answers are not counted yet — tap here to link them.</div>' : '') +
+    '<div class="cards">' +
     kpi('Total Assigned Stores', c.n, 'from ' + A.source.org) + kpi('Completed Stores', c.C, pct(c.C, c.n) + '% of stores', 'ok') +
     kpi('Partially Done', c.H, 'some BU still pending', 'warn') +
     kpi('Pending Stores', c.P, 'not started', 'bad') + kpi('In-Progress Stores', c.I, 'being answered now', 'warn') +
@@ -260,7 +338,7 @@ function vStores() {
   const list = A.storeList.filter(s => (F.st === 'ALL' || s.status === F.st) &&
     (!q || (s.name + ' ' + s.ts + ' ' + s.region + ' ' + s.id + ' ' + s.who).toLowerCase().indexOf(q) >= 0));
   const c = counts(A.storeList);
-  return '<section class="panel"><h2>Store Status Monitoring</h2><p class="sub">In-progress stores auto-release after ' + A.settings.lockMinutes + ' minutes without activity.</p><div class="tools">' +
+  return orphanHtml() + '<section class="panel"><h2>Store Status Monitoring</h2><p class="sub">In-progress stores auto-release after ' + A.settings.lockMinutes + ' minutes without activity.</p><div class="tools">' +
     [['ALL', 'All (' + c.n + ')'], ['PENDING', 'Pending (' + c.P + ')'], ['PARTIAL', 'Partial (' + c.H + ')'], ['IN PROGRESS', 'In Progress (' + c.I + ')'], ['COMPLETED', 'Completed (' + c.C + ')']].map(x => '<button class="chip' + (F.st === x[0] ? ' on' : '') + '" data-st="' + x[0] + '">' + x[1] + '</button>').join('') +
     '<input type="search" data-f="q" data-focus="q" placeholder="Search store, TS, region…" value="' + esc(F.q) + '">' +
     '<button class="btn" data-addstore="1">+ Add store</button><button class="btn ghost" data-exp="stores">Export</button></div>' +
@@ -326,7 +404,8 @@ function vSubs() {
 function viewSub(id) {
   const s = A.subById[id]; if (!s) return toast('Submission not found', 'bad');
   const grp = b => { const it = s.items.filter(l => l[0] === b); if (s.nc.indexOf(b) >= 0) return '<h4 style="margin:12px 0 6px">' + b + ' — not carried in this store</h4>'; return '<h4 style="margin:12px 0 6px">' + b + ' (' + it.length + ')</h4>' + (it.length ? it.map(l => '<span class="tag' + (/^Unlisted/.test(l[4]) ? ' man' : '') + '" title="' + esc(l[2]) + '">' + esc(l[1]) + (/^Unlisted/.test(l[4]) ? ' · ' + esc(l[2]) : '') + '</span>').join('') : '<span class="muted">None</span>'); };
-  modal('Submission ' + s.id, '<dl class="kv"><dt>Status</dt><dd>' + esc(s.status) + (s.note ? '<div class="muted" style="font-weight:400">' + esc(s.note) + '</div>' : '') + '</dd><dt>Submitted</dt><dd>' + esc(s.at) + '</dd><dt>Store</dt><dd>' + esc(s.store) + ' <span class="muted">(' + esc(s.storeId) + ')</span></dd><dt>TS</dt><dd>' + esc(s.ts) + '</dd><dt>Region</dt><dd>' + esc(s.region) + '</dd>' +
+  modal('Submission ' + s.id, '<dl class="kv"><dt>Status</dt><dd>' + esc(s.status) + (s.note ? '<div class="muted" style="font-weight:400">' + esc(s.note) + '</div>' : '') + '</dd><dt>Submitted</dt><dd>' + esc(s.at) + '</dd><dt>Store</dt><dd>' + esc(s.store) + ' <span class="muted">(' + esc(s.storeId) + ')</span></dd><dt>TS</dt><dd>' + esc(s.ts) + (s.tsOrig && s.tsOrig !== s.ts ? ' <span class="muted" style="font-weight:400">(submitted as “' + esc(s.tsOrig) + '”)</span>' : '') + '</dd>' +
+    (s.storeOrig && s.storeOrig !== s.store ? '<dt>Store name then</dt><dd style="font-weight:400">' + esc(s.storeOrig) + '</dd>' : '') + '<dt>Region</dt><dd>' + esc(s.region) + '</dd>' +
     '<dt>Classification</dt><dd>' + esc(s.cls) + (s.softCopy === 'Yes' ? ' · soft copy eligible' : '') + '</dd><dt>Respondent</dt><dd>' + esc(s.rtype) + ' – ' + esc(s.rname) + '</dd>' +
     '<dt>Business Unit</dt><dd>' + esc(s.bus.join(', ')) + '</dd></dl>' + s.bus.map(grp).join(''),
     s.status === 'SUBMITTED' ? [{ t: 'Reopen…', cls: 'danger', v: 'reopen' }, { t: 'Close', v: null, primary: true }] : [{ t: 'Close', v: null, primary: true }]
@@ -469,8 +548,7 @@ function vSettings() {
   return (s.defaultKey ? '<div class="note bad"><b>The admin password is still the default.</b> Change it below.</div>' : '') +
     '<div class="grid2"><section class="panel"><h2>Survey settings</h2>' +
     '<label class="muted" style="display:block;margin:6px 0">Auto-release an abandoned store after (minutes)</label><div class="tools"><input type="number" id="lockMin" min="5" max="1440" value="' + s.lockMinutes + '" style="min-height:40px;border:1.5px solid #c9d0dd;border-radius:10px;padding:6px 10px;width:120px"><button class="btn" id="saveLock">Save</button></div>' +
-    '<label class="muted" style="display:block;margin:12px 0 6px">Survey status: <b style="color:' + (s.open ? 'var(--ok)' : 'var(--bad)') + '">' + (s.open ? 'OPEN — accepting submissions' : 'CLOSED') + '</b></label><button class="btn ' + (s.open ? 'danger' : '') + '" id="toggleOpen">' + (s.open ? 'Close the survey' : 'Re-open the survey') + '</button>' +
-    '<p class="sub" style="margin-top:14px">Deadline shown to respondents: <b>' + esc(s.deadlineText) + '</b></p></section>' +
+    '<label class="muted" style="display:block;margin:12px 0 6px">Survey status: <b style="color:' + (s.open ? 'var(--ok)' : 'var(--bad)') + '">' + (s.open ? 'OPEN — accepting submissions' : 'CLOSED') + '</b></label><button class="btn ' + (s.open ? 'danger' : '') + '" id="toggleOpen">' + (s.open ? 'Close the survey' : 'Re-open the survey') + '</button>' + '</section>' +
     '<section class="panel"><h2>Export data</h2><p class="sub">For reporting and consolidation. Excel puts every table in one workbook.</p><div class="tools" style="flex-direction:column;align-items:stretch">' +
     '<button class="btn" data-exp="all">⬇ Excel — all tables (.xlsx)</button><button class="btn ghost" data-exp="subs">CSV — Submissions (one row per store)</button><button class="btn ghost" data-exp="lines">CSV — Submitted Models (one row per model)</button><button class="btn ghost" data-exp="unlisted">CSV — Unlisted Models</button><button class="btn ghost" data-exp="stores">CSV — Store Status</button></div></section></div>' +
     '<section class="panel" style="max-width:520px"><h2>Change admin password</h2><form id="pwf"><div class="tools" style="flex-direction:column;align-items:stretch"><input type="password" id="pw0" placeholder="Current password" autocomplete="current-password" style="min-height:40px;border:1.5px solid #c9d0dd;border-radius:10px;padding:6px 10px"><input type="password" id="pw1" placeholder="New password (8+ characters)" autocomplete="new-password" style="min-height:40px;border:1.5px solid #c9d0dd;border-radius:10px;padding:6px 10px"><button class="btn">Change password</button></div></form></section>';
@@ -479,10 +557,10 @@ function vSettings() {
 /* ---------------- export ---------------- */
 function tables() {
   const subs = A.subs.map(s => { const g = (b, man) => s.items.filter(l => l[0] === b && /^Unlisted/.test(l[4]) === man).map(l => man ? l[2] + ' [' + l[1] + ']' : l[1]).join('; ');
-    return [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, s.rtype, s.rname, g('AV', false), g('HA', false), g('AC', false), g('AV', true), g('HA', true), g('AC', true), s.total, s.softCopy, s.status, s.bus.join(', '), s.nc.join(', ')]; });
+    return [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, s.rtype, s.rname, g('AV', false), g('HA', false), g('AC', false), g('AV', true), g('HA', true), g('AC', true), s.total, s.softCopy, s.status, s.bus.join(', '), s.nc.join(', '), s.tsOrig, s.storeOrig]; });
   const lines = A.subs.flatMap(s => s.items.map(l => [s.id, s.at, s.region, s.ts, s.storeId, s.store, s.cls, l[0], l[1], l[2], l[3], l[4], s.status]));
   return {
-    subs: { name: 'Submissions', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Respondent Type', 'Respondent Name', 'AV Models Requiring Updated DOE', 'HA Models Requiring Updated DOE', 'AC Models Requiring Updated DOE', 'Manually Added AV Models', 'Manually Added HA Models', 'Manually Added AC Models', 'Total Models', 'Soft Copy Eligible', 'Submission Status', 'Business Units', 'Not Carried'], rows: subs },
+    subs: { name: 'Submissions', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Respondent Type', 'Respondent Name', 'AV Models Requiring Updated DOE', 'HA Models Requiring Updated DOE', 'AC Models Requiring Updated DOE', 'Manually Added AV Models', 'Manually Added HA Models', 'Manually Added AC Models', 'Total Models', 'Soft Copy Eligible', 'Submission Status', 'Business Units', 'Not Carried', 'TS Name (as submitted)', 'Store Name (as submitted)'], rows: subs },
     lines: { name: 'Submitted Models', h: ['Submission ID', 'Timestamp', 'Region', 'TS Name', 'Store ID', 'Store Name', 'Store Classification', 'Business Unit', 'Model Code', 'Model Name / Description', 'Category', 'Source', 'Submission Status'], rows: lines },
     unlisted: { name: 'Unlisted Models', h: ['Unlisted ID', 'Submission ID', 'Region', 'TS', 'Store', 'Business Unit', 'Complete Model Name', 'Model Code', 'Date Submitted', 'Review Status', 'Reviewed By', 'Reviewed At'], rows: A.unl.map(u => [u.id, u.subId, u.region, u.ts, u.store, u.bu, u.name, u.code, u.date, u.status, u.by, u.at]) },
     stores: { name: 'Store Status', h: ['Store ID', 'Store Name', 'TS Name', 'Region', 'Outbase', 'With Promoter', 'Status', 'AV', 'HA', 'AC', 'Respondent', 'Last Activity', 'Submission ID(s)', 'Completed At'], rows: A.storeList.map(s => [s.id, s.name, s.ts, s.region, s.ob === 'Y' ? 'Yes' : s.ob === 'N' ? 'No' : '', s.pr === 'Y' ? 'Yes' : s.pr === 'N' ? 'No' : '', s.status, buText(s, 0), buText(s, 1), buText(s, 2), s.who, s.last, s.subIds.join(', '), s.doneAt]) }
@@ -540,9 +618,13 @@ document.addEventListener('submit', async e => {
   toast('Password changed', 'ok'); load(true);
 });
 document.addEventListener('click', async e => {
+  const g = e.target.closest('[data-goorph]');
+  if (g && A) { TAB = 'stores'; sync(); const p = $('#orphans'); if (p) p.scrollIntoView(); return; }
   const t = e.target.closest('button,tr,.kpi'); if (!t || !A) return;
   const d = t.dataset;
-  if (d.gclear) setScope('', '');
+  if (d.link) linkStore(d.link);
+  else if (d.unlink) unlinkStore(d.unlink);
+  else if (d.gclear) setScope('', '');
   else if (d.addstore) addStore();
   else if (d.rmstore) removeStore(d.rmstore);
   else if (d.st) { F.st = d.st; renderTab(); }
